@@ -110,6 +110,23 @@ docker compose exec -T postgres pg_dump -U talivia -d talivia_oss > talivia-back
 `pnpm exec prisma migrate deploy` 应用迁移；应用容器会在启动时自动执行此命令。切勿修改已经
 应用到持久化数据库的迁移。
 
+## Supabase + EdgeOne Makers 部署
+
+- 将仓库导入为 Next.js 全栈项目，Node.js 选择 22，构建命令为 `pnpm build`，输出目录为 `.next`。
+- 在构建与运行环境中配置 `DATABASE_URL`、`APP_SECRET`；构建环境还需配置 `DIRECT_URL`。
+- `DATABASE_URL` 使用 Supabase 6543 事务连接池；`DIRECT_URL` 使用 5432 会话连接池，迁移优先读取后者。
+- 数据库连接地址中的密码必须 URL 编码，不能使用 `NEXT_PUBLIC_` 前缀，也不能提交到 Git。
+- Supabase TLS 证书链需要附带根证书：运行时 URL 添加
+  `sslmode=verify-full&sslrootcert=certs/supabase-ca.crt`；迁移 URL 添加
+  `sslmode=require&sslcert=certs/supabase-ca.crt&sslaccept=strict`。
+  仓库包含 Supabase 官方公开 CA 证书，`edgeone.json` 将它打包进云函数。
+- 建议设置 `NODE_OPTIONS=--max-old-space-size=4096`，供构建时类型检查使用。
+- 构建会检查数据库并执行 `prisma migrate deploy`，不要把预览部署指向生产数据库。
+- PageScope 的表默认启用 RLS 且不开放 Data API 策略；服务端使用数据库所有者连接，
+  不依赖 Supabase Auth。不要向浏览器公开数据库连接串或服务端凭据。
+- 新库迁移默认创建 `admin` 账号；在公开上线前必须修改初始密码。
+- `edgeone.json` 声明根路径到登录页的重定向；部署后验证 `/api/heartbeat` 和 `/login`。
+
 ## 安全与贡献
 
 请参阅 [SECURITY.md](SECURITY.md) 了解安全漏洞报告方式和部署指南，并参阅

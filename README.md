@@ -114,6 +114,26 @@ Future releases add ordered migrations under `prisma/migrations`. Apply them wit
 `pnpm exec prisma migrate deploy`; the application container does this during startup. Never edit a
 migration that has already been applied to a persistent database.
 
+## Supabase + EdgeOne Makers deployment
+
+- Import this repository as a full-stack Next.js project using Node.js 22, build command
+  `pnpm build`, and output directory `.next`.
+- Set `DATABASE_URL` and a random `APP_SECRET` for build and runtime. Set `DIRECT_URL` for
+  migrations in the build environment. Use Supabase transaction pooling (6543) at runtime
+  and session pooling (5432) for migrations.
+- URL-encode database passwords. Never prefix secrets with `NEXT_PUBLIC_` or commit them.
+- For runtime TLS, append `sslmode=verify-full&sslrootcert=certs/supabase-ca.crt` to the URL.
+  For migration TLS, append `sslmode=require&sslcert=certs/supabase-ca.crt&sslaccept=strict`.
+  The public Supabase CA is included in `certs/` and packaged by `edgeone.json`.
+- Set `NODE_OPTIONS=--max-old-space-size=4096` for build-time type checking.
+- The build checks the database and runs `prisma migrate deploy`. Do not point preview
+  deployments at the production database.
+- Application tables enable RLS without Data API policies. PageScope uses its server-side
+  database-owner connection and its own authentication, not Supabase Auth.
+- Change the bootstrap admin password before making a new installation public.
+- After deploying, verify `/api/heartbeat`, `/login`, and the root redirect configured in
+  `edgeone.json`.
+
 ## Security and contributions
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting and deployment guidance, and

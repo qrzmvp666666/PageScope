@@ -828,8 +828,8 @@ export function WebsitePanels({
   const { t, labels } = useMessages();
 
   return (
-    <Grid gap="3">
-      <Grid columns={{ base: '1fr', md: 'repeat(2, minmax(0, 1fr))' }} gap="3">
+    <Grid columns="minmax(0, 1fr)" gap="3" style={{ minWidth: 0, width: '100%' }}>
+      <Grid columns={{ base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }} gap="3">
         <BreakdownPanel
           websiteId={websiteId}
           onOpen={onOpenBreakdown}
@@ -860,7 +860,7 @@ export function WebsitePanels({
         />
       </Grid>
 
-      <Grid columns={{ base: '1fr', md: 'repeat(2, minmax(0, 1fr))' }} gap="3">
+      <Grid columns={{ base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }} gap="3">
         <BreakdownPanel
           websiteId={websiteId}
           onOpen={onOpenBreakdown}

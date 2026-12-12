@@ -101,7 +101,7 @@ test('payment settings show selectable provider cards and Polar setup', async ()
 
   expect(restrictedKeyLink).toHaveAttribute(
     'href',
-    expect.stringContaining('https://dashboard.stripe.com/apikeys/create?name=Talivia'),
+    expect.stringContaining('https://dashboard.stripe.com/apikeys/create?name=PageScope'),
   );
   expect(restrictedKeyLink).toHaveAttribute(
     'href',

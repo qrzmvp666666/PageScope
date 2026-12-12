@@ -59,8 +59,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: getBaseUrl(headerStore),
     title: {
-      template: '%s | OnePage',
-      default: 'OnePage',
+      template: '%s | PageScope',
+      default: 'PageScope',
     },
   };
 }

@@ -28,11 +28,13 @@ function StepRow({
   websiteId,
   initialEventName,
   onRemove,
+  onPasteEvents,
 }: {
   index: number;
   websiteId: string;
   initialEventName?: string;
   onRemove: () => void;
+  onPasteEvents: (lines: string[]) => boolean;
 }) {
   const { t, labels } = useMessages();
   const { isMobile } = useMobile();
@@ -58,14 +60,29 @@ function StepRow({
       {({ field, context }) => {
         const type = context.watch(`steps.${index}.type`);
         return (
-          <LookupField
-            websiteId={websiteId}
-            type={type}
-            {...field}
-            onValueChange={(v: string) => {
-              setEventName(v);
+          <div
+            onPasteCapture={event => {
+              if (!(event.target instanceof HTMLInputElement)) return;
+              const text = event.clipboardData.getData('text/plain');
+              if (!/[\r\n]/.test(text)) return;
+              const lines = text
+                .split(/\r\n|\r|\n/)
+                .map(line => line.trim())
+                .filter(Boolean);
+              if (!lines.length) return;
+              event.preventDefault();
+              if (onPasteEvents(lines)) setEventName(lines[0]);
             }}
-          />
+          >
+            <LookupField
+              websiteId={websiteId}
+              type={type}
+              {...field}
+              onValueChange={(v: string) => {
+                setEventName(v);
+              }}
+            />
+          </div>
         );
       }}
     </FormField>
@@ -73,6 +90,9 @@ function StepRow({
 
   return (
     <Column gap>
+      <Text color="muted">
+        {index === 0 ? 'Entrance · first observed step' : `Step ${index + 1}`}
+      </Text>
       {isMobile ? (
         <Grid columns="1fr auto" gap alignItems="start">
           <Column gap>
@@ -159,6 +179,7 @@ export function FunnelEditForm({
   onClose?: () => void;
 }) {
   const { t, labels } = useMessages();
+  const [pasteError, setPasteError] = useState('');
   const { data, isLoading } = useReportQuery(id);
   const { mutateAsync, error, isPending, touch } = useUpdateQuery(`/reports${id ? `/${id}` : ''}`);
 
@@ -211,12 +232,11 @@ export function FunnelEditForm({
   return (
     <Form onSubmit={handleSubmit} error={error?.message} defaultValues={defaultValues}>
       <FormField name="name" label={t(labels.name)} rules={{ required: t(labels.required) }}>
-        <TextField autoFocus />
+        <TextField autoFocus aria-label={t(labels.name)} />
       </FormField>
       <FormField
         name="window"
         label={t(labels.window)}
-        description="Minutes between steps. Leave blank for no time limit within the selected date range."
         rules={{
           validate: value =>
             value == null ||
@@ -234,7 +254,7 @@ export function FunnelEditForm({
           validate: value => value.length > 1 || 'At least two steps are required',
         }}
       >
-        {({ fields, append, remove }) => {
+        {({ fields, append, remove, insert, getValues, setValue, formState }) => {
           return (
             <Grid gap>
               {fields.map(
@@ -246,10 +266,44 @@ export function FunnelEditForm({
                       websiteId={websiteId}
                       initialEventName={initialEventName}
                       onRemove={() => remove(index)}
+                      onPasteEvents={lines => {
+                        const currentSteps = getValues('steps');
+                        if (currentSteps.length + lines.length - 1 > FUNNEL_STEPS_MAX) {
+                          setPasteError(
+                            `A funnel can contain up to ${FUNNEL_STEPS_MAX} steps. This paste would create ${currentSteps.length + lines.length - 1}. No steps were changed.`,
+                          );
+                          return false;
+                        }
+                        setPasteError('');
+                        const resetFilters =
+                          currentSteps[index].type !== 'event' ||
+                          currentSteps[index].value !== lines[0];
+                        setValue(`steps.${index}.type`, 'event', { shouldDirty: true });
+                        setValue(`steps.${index}.value`, lines[0], {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                        if (resetFilters) {
+                          setValue(`steps.${index}.filters`, [], { shouldDirty: true });
+                        }
+                        if (lines.length > 1)
+                          insert(
+                            index + 1,
+                            lines.slice(1).map(value => ({ type: 'event', value, filters: [] })),
+                            { shouldFocus: false },
+                          );
+                        return true;
+                      }}
                     />
                   </Fragment>
                 ),
               )}
+              {formState.errors.steps?.root?.message && (
+                <Text role="alert" className="text-red-500">
+                  {String(formState.errors.steps.root.message)}
+                </Text>
+              )}
+              {pasteError && <div role="alert">{pasteError}</div>}
               <ListSeparator />
               <Row>
                 <Button
@@ -270,7 +324,7 @@ export function FunnelEditForm({
         <Button onPress={onClose} isDisabled={isPending}>
           {t(labels.cancel)}
         </Button>
-        <FormSubmitButton>{t(labels.save)}</FormSubmitButton>
+        <FormSubmitButton isDisabled={!!isPending}>{t(labels.save)}</FormSubmitButton>
       </FormButtons>
     </Form>
   );

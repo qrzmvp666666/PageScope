@@ -1,8 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { FunnelResult } from '@/queries/sql/reports/getFunnel';
 import { render, screen, waitFor, within } from '@/test/render';
-import { Funnel } from './Funnel';
 import { formatFunnelPercent, getFunnelMetrics, getFunnelPath } from './funnel-chart';
+import { LinearFunnel as Funnel } from './LinearFunnel';
 
 const state = vi.hoisted(() => ({ data: [] as FunnelResult[], pathname: '/app/test' }));
 vi.mock('@/components/hooks', async importOriginal => {

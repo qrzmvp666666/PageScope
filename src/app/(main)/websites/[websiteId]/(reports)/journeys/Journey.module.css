@@ -1,5 +1,7 @@
 .container {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   color: var(--text-primary);
 }
@@ -30,6 +32,7 @@
   cursor: pointer;
 }
 .scroll {
+  min-width: 0;
   overflow: auto;
   max-width: 100%;
 }
@@ -125,4 +128,81 @@
   overflow: auto;
   margin-top: 20px;
   font-size: 13px;
+}
+
+.sankeyLabel {
+  fill: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
+}
+.sankeyCount {
+  fill: var(--text-muted);
+  font-size: 11px;
+  pointer-events: none;
+}
+.metricsCanvas {
+  margin-top: 12px;
+}
+.metrics {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.metrics th,
+.metrics td {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border-strong);
+  text-align: right;
+  white-space: nowrap;
+}
+.metrics th {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.metrics th:first-child {
+  text-align: left;
+}
+.metrics thead th {
+  background: var(--surface-base);
+}
+.metrics thead span {
+  display: block;
+  font-size: 10px;
+  margin-top: 4px;
+}
+
+.viewport {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.scrollViewport {
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  padding-bottom: 12px;
+}
+.scrollViewport::-webkit-scrollbar {
+  height: 8px;
+}
+.scrollViewport::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 8px;
+}
+.sankeyCanvas svg {
+  display: block;
+  font-family: inherit;
+}
+.scrollViewport:hover,
+.scrollViewport:focus-within {
+  scrollbar-color: var(--text-disabled) transparent;
+}
+.scrollViewport:hover::-webkit-scrollbar-thumb,
+.scrollViewport:focus-within::-webkit-scrollbar-thumb {
+  background: var(--text-disabled);
 }

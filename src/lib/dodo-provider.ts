@@ -217,7 +217,7 @@ export async function createDodoWebhookEndpoint({
   for await (const webhook of client.webhooks.list()) {
     if (webhook.url === url) {
       endpoint = await client.webhooks.update(webhook.id, {
-        description: 'Talivia revenue attribution',
+        description: 'PageScope revenue attribution',
         disabled: false,
         filter_types: [...DODO_REVENUE_WEBHOOK_EVENTS],
       });
@@ -228,7 +228,7 @@ export async function createDodoWebhookEndpoint({
   if (!endpoint) {
     endpoint = await client.webhooks.create({
       url,
-      description: 'Talivia revenue attribution',
+      description: 'PageScope revenue attribution',
       disabled: false,
       filter_types: [...DODO_REVENUE_WEBHOOK_EVENTS],
     });

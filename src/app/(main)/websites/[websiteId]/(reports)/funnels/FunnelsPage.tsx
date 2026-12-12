@@ -24,7 +24,7 @@ export function FunnelsPage({
   const isSharePage = pathname.includes('/share/');
 
   return (
-    <Column gap>
+    <Column gap style={{ minWidth: 0, maxWidth: '100%' }}>
       {!embedded && <WebsiteControls websiteId={websiteId} />}
       {(embedded || !isSharePage) && (
         <SectionHeader title={embedded ? 'Funnels' : undefined}>
@@ -40,15 +40,16 @@ export function FunnelsPage({
           <Column alignItems="center" justifyContent="center" gap style={{ minHeight: 240 }}>
             <Text color="muted">No funnels yet.</Text>
             <Text color="muted">
-              Create a funnel with 2–16 page or event steps. No prior events are required.
+              Select an entrance and up to 15 more pages or events. Actual paths branch
+              automatically as users explore. No prior events are required.
             </Text>
           </Column>
         )}
       >
         {data && (
-          <Grid gap>
+          <Grid gap columns="minmax(0, 1fr)" style={{ minWidth: 0, maxWidth: '100%' }}>
             {data.data?.map((report: any) => (
-              <Panel key={report.id}>
+              <Panel key={report.id} style={{ minWidth: 0, maxWidth: '100%' }}>
                 <Funnel {...report} startDate={startDate} endDate={endDate} />
               </Panel>
             ))}

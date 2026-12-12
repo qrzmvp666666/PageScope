@@ -111,7 +111,7 @@ export async function createYolfiAnalyticsEndpoint({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'Talivia analytics',
+        name: 'PageScope analytics',
         url,
         adapter: 'NONE',
       }),
@@ -144,7 +144,7 @@ export async function updateYolfiAnalyticsEndpoint({
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'Talivia analytics',
+        name: 'PageScope analytics',
         url,
         adapter: 'NONE',
         enabled: true,

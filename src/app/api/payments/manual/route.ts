@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const apiKey = await authenticateApiKey(request);
 
   if (!apiKey) {
-    return unauthorized({ message: 'A valid Talivia API key is required.' });
+    return unauthorized({ message: 'A valid PageScope API key is required.' });
   }
 
   const { body, error } = await parseRequest(request, schema, { skipAuth: true });

@@ -321,7 +321,7 @@ export async function POST(
 
     if (conflict) {
       return badRequest({
-        message: 'This Yolfi organization is already connected to another Talivia website.',
+        message: 'This Yolfi organization is already connected to another PageScope website.',
       });
     }
 
@@ -409,7 +409,7 @@ export async function POST(
 
       if (isUniqueConstraintError(error)) {
         return badRequest({
-          message: 'This Yolfi organization is already connected to another Talivia website.',
+          message: 'This Yolfi organization is already connected to another PageScope website.',
         });
       }
       throw error;

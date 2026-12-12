@@ -170,6 +170,7 @@ export const goalReportSchema = z.object({
 export const funnelReportSchema = z.object({
   type: z.literal('funnel'),
   parameters: z.object({
+    view: z.enum(['flow', 'linear']).optional(),
     startDate: z.coerce.date(),
     endDate: z.coerce.date(),
     window: z.preprocess(

@@ -1,8 +1,8 @@
 {
-  "name": "talivia",
+  "name": "pagescope",
   "version": "1.0.1",
   "description": "Self-hosted product analytics and revenue attribution.",
-  "author": "Talivia",
+  "author": "PageScope contributors",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.10.0",

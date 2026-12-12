@@ -26,9 +26,9 @@ export function JourneysPage({
   const [endStep, setEndStep] = useState('');
 
   return (
-    <Column gap>
+    <Column gap style={{ minWidth: 0, width: '100%' }}>
       {!embedded && <WebsiteControls websiteId={websiteId} />}
-      <Grid columns={{ base: '1fr', md: 'repeat(4, 1fr)' }} gap>
+      <Grid columns={{ base: 'minmax(0, 1fr)', md: 'repeat(4, minmax(0, 1fr))' }} gap>
         <Select label={t(labels.steps)} value={steps} defaultValue={steps} onChange={setSteps}>
           {JOURNEY_STEPS.map(step => (
             <ListItem key={step} id={step}>
@@ -36,7 +36,7 @@ export function JourneysPage({
             </ListItem>
           ))}
         </Select>
-        <Column>
+        <Column style={{ minWidth: 0 }}>
           <SearchField
             label="Entry page (exact path)"
             aria-label="Entry page (exact path)"
@@ -45,7 +45,7 @@ export function JourneysPage({
             delay={1000}
           />
         </Column>
-        <Column>
+        <Column style={{ minWidth: 0 }}>
           <SearchField
             label="Session includes page (exact path)"
             aria-label="Session includes page (exact path)"
@@ -62,7 +62,7 @@ export function JourneysPage({
           ))}
         </Select>
       </Grid>
-      <Panel title="Page journeys" allowFullscreen>
+      <Panel title="Page journeys" allowFullscreen style={{ minWidth: 0 }}>
         <Journey
           websiteId={websiteId}
           startDate={startDate}

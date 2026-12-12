@@ -16,7 +16,7 @@ function funnel(stepCount: number) {
   };
 }
 
-test.each([2, 8, 9, 16])('accepts a %i-step funnel', count => {
+test.each([2, 8, 9, 16, 17, 30])('accepts a %i-step funnel', count => {
   expect(funnelReportSchema.safeParse(funnel(count)).success).toBe(true);
   expect(
     reportResultSchema.safeParse({
@@ -27,7 +27,7 @@ test.each([2, 8, 9, 16])('accepts a %i-step funnel', count => {
   ).toBe(true);
 });
 
-test.each([0, 1, 17])('rejects a %i-step funnel', count => {
+test.each([0, 1, 31])('rejects a %i-step funnel', count => {
   expect(funnelReportSchema.safeParse(funnel(count)).success).toBe(false);
 });
 
@@ -60,5 +60,20 @@ test.each([0, -1, 'abc', 'Infinity', Number.NaN])('rejects an invalid window %s'
   const input = funnel(2);
   expect(
     funnelReportSchema.safeParse({ ...input, parameters: { ...input.parameters, window } }).success,
+  ).toBe(false);
+});
+
+test.each(['flow', 'linear'])('accepts funnel view %s without altering saved steps', view => {
+  const input = funnel(3);
+  const parsed = funnelReportSchema.parse({ ...input, parameters: { ...input.parameters, view } });
+  expect(parsed.parameters.view).toBe(view);
+  expect(parsed.parameters.steps).toEqual(input.parameters.steps);
+});
+
+test('rejects unsupported funnel visualization modes', () => {
+  const input = funnel(2);
+  expect(
+    funnelReportSchema.safeParse({ ...input, parameters: { ...input.parameters, view: 'unknown' } })
+      .success,
   ).toBe(false);
 });

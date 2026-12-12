@@ -97,7 +97,7 @@ function buildPaymentDiagnostic({
       missingSignals: unique(missingSignals),
       recommendedAction: 'Track the checkout return',
       recommendedActionDetail:
-        'The provider checkout id is present, but no visitor was linked to it. Keep the Talivia tracker on the success URL and preserve the provider checkout/session id on return.',
+        'The provider checkout id is present, but no visitor was linked to it. Keep the PageScope tracker on the success URL and preserve the provider checkout/session id on return.',
     };
   }
 
@@ -119,7 +119,7 @@ function buildPaymentDiagnostic({
       missingSignals: unique(missingSignals),
       recommendedAction: 'Send checkout or customer context',
       recommendedActionDetail:
-        'The payment arrived without checkout id, session id, provider customer id, or email hash. Pass the Talivia session id into checkout metadata or send customer identity fields with the payment.',
+        'The payment arrived without checkout id, session id, provider customer id, or email hash. Pass the PageScope session id into checkout metadata or send customer identity fields with the payment.',
     };
   }
 

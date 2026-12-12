@@ -1,8 +1,8 @@
 {
-  "name": "@talivia/components",
+  "name": "@pagescope/components",
   "version": "0.130.0",
-  "description": "Talivia React components.",
-  "author": "Talivia",
+  "description": "PageScope React components.",
+  "author": "PageScope",
   "license": "MIT",
   "type": "module",
   "main": "./index.js",

@@ -7,7 +7,7 @@ export default function ({ children }: { children: React.ReactNode }) {
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | Settings | OnePage',
-    default: 'Settings | OnePage',
+    template: '%s | Settings | PageScope',
+    default: 'Settings | PageScope',
   },
 };

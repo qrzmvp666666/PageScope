@@ -68,7 +68,14 @@ html {
 }
 
 .breakdown-tabs {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem !important;
+}
+
+.breakdown-tabs > [role="tabpanel"] {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .breakdown-tabs .tab {

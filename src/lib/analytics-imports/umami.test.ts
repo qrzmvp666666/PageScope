@@ -69,7 +69,7 @@ test('accepts a gzip-compressed website event CSV', async () => {
   });
 });
 
-test('explains why a Talivia report export cannot be imported as raw Umami data', async () => {
+test('explains why a PageScope report export cannot be imported as raw Umami data', async () => {
   const archive = new JSZip();
 
   archive.file('events.csv', 'x,y\nsignup_clicked,14\n');
@@ -77,5 +77,5 @@ test('explains why a Talivia report export cannot be imported as raw Umami data'
 
   await expect(
     parseUmamiArchive('talivia-data.zip', await archive.generateAsync({ type: 'nodebuffer' })),
-  ).rejects.toThrow('Talivia report export');
+  ).rejects.toThrow('PageScope report export');
 });

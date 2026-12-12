@@ -11,7 +11,7 @@ reproduction steps, and any suggested mitigation.
 - Replace the bootstrap `admin` password immediately.
 - Generate a long, random `APP_SECRET`, store it outside source control, and do not rotate it
   without a provider-secret migration plan.
-- Serve Talivia behind HTTPS and forward the original `Host` and protocol headers to the app.
+- Serve PageScope behind HTTPS and forward the original `Host` and protocol headers to the app.
 - Restrict PostgreSQL and optional Redis, ClickHouse, and Kafka services to private networks.
 - Keep the container image, database, and reverse proxy patched.
 - Back up the database and test restores regularly.

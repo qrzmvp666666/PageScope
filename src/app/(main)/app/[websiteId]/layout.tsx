@@ -28,7 +28,7 @@ export default async function ({
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | OnePage',
-    default: 'Websites | OnePage',
+    template: '%s | PageScope',
+    default: 'Websites | PageScope',
   },
 };

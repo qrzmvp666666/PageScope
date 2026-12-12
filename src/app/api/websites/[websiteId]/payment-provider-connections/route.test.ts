@@ -630,7 +630,7 @@ test('POST rejects a Yolfi organization already connected to another website', a
   expect(response.status).toBe(400);
   await expect(response.json()).resolves.toEqual({
     error: expect.objectContaining({
-      message: 'This Yolfi organization is already connected to another Talivia website.',
+      message: 'This Yolfi organization is already connected to another PageScope website.',
     }),
   });
   expect(createYolfiAnalyticsEndpoint).not.toHaveBeenCalled();

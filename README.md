@@ -1,18 +1,23 @@
-# Talivia
+# PageScope
 
 Languages: [English](README.md) | [简体中文](README.zh-CN.md)
 
-This repository contains the focused open-source edition of Talivia, the revenue-first analytics
-platform available at [talivia.com](https://talivia.com). The self-hosted edition combines core web
-analytics, Session Replay, website collaborators, shared analytics, import/export, and customer
+PageScope is a self-hosted web analytics and revenue attribution platform. It combines website
+analytics, session replay, funnels, user journeys, shared dashboards, import/export, and customer
 revenue from Stripe, LemonSqueezy, Polar, Dodo, Yolfi, or the Manual Payment API.
 
-![Talivia dashboard](./public/talivia-gh-main.png)
+This is an independently maintained project based on the open-source edition of
+[Talivia](https://github.com/talivia-group/talivia). Original copyright and MIT license notices are
+preserved in [LICENSE](LICENSE). The PageScope repository is
+[qrzmvp666666/PageScope](https://github.com/qrzmvp666666/PageScope).
+
+![PageScope dashboard](./public/talivia-gh-main.png)
 
 ## Documentation
 
-Product and integration guides are available in the
-[official Talivia documentation](https://talivia.com/docs).
+Start with the setup instructions below. The [upstream Talivia documentation](https://talivia.com/docs)
+can be used as a reference for inherited integrations; hosted Talivia services are separate from
+PageScope and are not provided by this repository.
 
 ## Local development
 
@@ -23,7 +28,7 @@ cp .env.example .env
 openssl rand -hex 32
 ```
 
-Put the generated value in `APP_SECRET`, then install, migrate, and start Talivia:
+Put the generated value in `APP_SECRET`, then install, migrate, and start PageScope:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -53,7 +58,7 @@ Talivia database.
 
 ## Configuration
 
-Talivia has two required settings and one optional integration:
+PageScope has two required settings and one optional integration:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
@@ -65,7 +70,7 @@ The application remains usable when CoinGecko is not configured or temporarily u
 
 ## First setup
 
-1. Create a website in Talivia.
+1. Create a website in PageScope.
 2. Copy its tracking snippet into your site.
 3. Confirm that a visit appears on the dashboard.
 4. Optionally enable Session Replay in website settings.
@@ -74,7 +79,7 @@ The application remains usable when CoinGecko is not configured or temporarily u
 Supported revenue inputs include Stripe, LemonSqueezy, Polar, Dodo, Yolfi, and the Manual Payment
 API. Subscription lifecycle, refunds, disputes, and first-/last-touch attribution are retained.
 
-Payment-provider webhook URLs are generated from the incoming request origin. When Talivia runs
+Payment-provider webhook URLs are generated from the incoming request origin. When PageScope runs
 behind a reverse proxy, forward the original `Host` and `X-Forwarded-Proto` headers.
 
 ## Docker
@@ -86,7 +91,7 @@ cp .env.example .env
 openssl rand -hex 32
 ```
 
-Put the generated value in `APP_SECRET`, then start Talivia:
+Put the generated value in `APP_SECRET`, then start PageScope:
 
 ```bash
 docker compose up --build -d
@@ -95,13 +100,6 @@ docker compose ps
 
 Open `http://localhost:3000` and change the bootstrap `admin` password immediately. The container
 applies the OSS database migration automatically before starting the application.
-
-## Prefer a simpler setup?
-
-Use the full version of [Talivia](https://talivia.com). Cloud includes hosting; Lifetime installs
-with one command in your own Cloudflare Free account.
-
-[![Talivia Cloud and Lifetime plans](./public/talivia-promotion.png)](https://talivia.com)
 
 ## Backups and upgrades
 
@@ -113,35 +111,12 @@ docker compose exec -T postgres pg_dump -U talivia -d talivia_oss > talivia-back
 ```
 
 Future releases add ordered migrations under `prisma/migrations`. Apply them with
-`pnpm exec prisma migrate deploy`; the official container does this during startup. Never edit a
+`pnpm exec prisma migrate deploy`; the application container does this during startup. Never edit a
 migration that has already been applied to a persistent database.
-
-## AI agents and MCP
-
-Talivia also provides an [open-source Agent Kit](https://github.com/talivia-group/agent) for Codex,
-Claude Code, ChatGPT, and other MCP-compatible clients. It helps agents install website tracking,
-generate framework-specific setup plans, verify live analytics events, and connect visits to
-payment attribution.
-
-Connect to the hosted MCP server with OAuth:
-
-```text
-https://talivia.com/mcp
-```
-
-Or run the Agent Kit locally over stdio:
-
-```bash
-npx -y @talivia/agent mcp
-```
-
-See the [AI Agent Kit guide](https://talivia.com/ai-agent-kit) for setup instructions and supported
-clients. The hosted MCP endpoint connects to Talivia Cloud; this self-hosted edition does not expose
-the Talivia Cloud OAuth endpoint.
 
 ## Security and contributions
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting and deployment guidance, and
 [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow.
 
-Talivia is licensed under the [MIT License](LICENSE).
+PageScope is licensed under the [MIT License](LICENSE).

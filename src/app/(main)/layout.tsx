@@ -12,8 +12,8 @@ export default function ({ children }) {
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | OnePage',
-    default: 'OnePage',
+    template: '%s | PageScope',
+    default: 'PageScope',
   },
   robots: {
     index: false,

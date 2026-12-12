@@ -226,7 +226,7 @@ function getWebhookBody(url: string) {
   return {
     url,
     format: 'raw',
-    name: 'Talivia revenue attribution',
+    name: 'PageScope revenue attribution',
     events: [...POLAR_REVENUE_WEBHOOK_EVENTS],
   };
 }
@@ -374,7 +374,7 @@ export async function updatePolarWebhookEndpoint({
       body: JSON.stringify({
         url,
         format: 'raw',
-        name: 'Talivia revenue attribution',
+        name: 'PageScope revenue attribution',
         events: [...POLAR_REVENUE_WEBHOOK_EVENTS],
         enabled: true,
       }),

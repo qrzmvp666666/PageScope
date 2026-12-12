@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { expect, test } from 'vitest';
 import { parseTaliviaBackup, TALIVIA_BACKUP_FORMAT } from './talivia';
 
-test('parses a Talivia backup without treating its manifest as data', async () => {
+test('parses a PageScope backup without treating its manifest as data', async () => {
   const zip = new JSZip();
   zip.file(
     'manifest.json',

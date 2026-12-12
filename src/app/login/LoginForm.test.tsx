@@ -35,7 +35,7 @@ test('shows the APP_SECRET setup instruction returned by the API', () => {
 
   expect(
     screen.getByText(
-      'Talivia setup is incomplete: set APP_SECRET in .env to a random value of at least 32 bytes, then restart Talivia.',
+      'PageScope setup is incomplete: set APP_SECRET in .env to a random value of at least 32 bytes, then restart PageScope.',
     ),
   ).toBeInTheDocument();
 });
@@ -65,7 +65,7 @@ test('consumes a rejected login mutation without navigating', async () => {
   expect(window.location.pathname).toBe('/login');
 });
 
-test('shows the OnePage brand on the login screen', () => {
+test('shows the PageScope brand on the login screen', () => {
   render(<LoginForm />);
-  expect(screen.getByRole('heading', { name: 'OnePage' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'PageScope' })).toBeInTheDocument();
 });

@@ -1,22 +1,22 @@
 export const ANALYTICS_IMPORT_SOURCES = {
   talivia: {
     id: 'talivia',
-    name: 'Talivia backup',
-    description: 'Restore raw Talivia sessions, page views, events, and properties.',
+    name: 'PageScope backup',
+    description: 'Restore raw PageScope sessions, page views, events, and properties.',
     acceptedFiles: '.zip',
     kind: 'raw',
   },
   umami: {
     id: 'umami',
     name: 'Umami',
-    description: 'Bring your historical page views, sessions, events, and properties into Talivia.',
+    description: 'Bring your historical page views, sessions, events, and properties into PageScope.',
     acceptedFiles: '.zip,.gz,.csv,.json',
     kind: 'raw',
   },
   plausible: {
     id: 'plausible',
     name: 'Plausible',
-    description: 'Bring historical daily traffic and page metrics into Talivia.',
+    description: 'Bring historical daily traffic and page metrics into PageScope.',
     acceptedFiles: '.zip,.csv',
     kind: 'aggregate',
   },

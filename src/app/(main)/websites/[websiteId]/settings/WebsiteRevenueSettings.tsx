@@ -19,7 +19,7 @@ import { DialogButton } from '@/components/input/DialogButton';
 import { REPORTING_CURRENCIES, type ReportingCurrency } from '@/lib/reporting-currency';
 
 const STRIPE_RESTRICTED_KEY_URL =
-  'https://dashboard.stripe.com/apikeys/create?name=Talivia&permissions%5B%5D=rak_charge_read&permissions%5B%5D=rak_subscription_read&permissions%5B%5D=rak_customer_read&permissions%5B%5D=rak_payment_intent_read&permissions%5B%5D=rak_checkout_session_read&permissions%5B%5D=rak_invoice_read&permissions%5B%5D=rak_webhook_write&permissions%5B%5D=rak_product_read';
+  'https://dashboard.stripe.com/apikeys/create?name=PageScope&permissions%5B%5D=rak_charge_read&permissions%5B%5D=rak_subscription_read&permissions%5B%5D=rak_customer_read&permissions%5B%5D=rak_payment_intent_read&permissions%5B%5D=rak_checkout_session_read&permissions%5B%5D=rak_invoice_read&permissions%5B%5D=rak_webhook_write&permissions%5B%5D=rak_product_read';
 const DODO_API_KEY_URL = 'https://app.dodopayments.com/developer/api-keys';
 const LEMONSQUEEZY_STORES_URL = 'https://app.lemonsqueezy.com/settings/stores';
 const LEMONSQUEEZY_API_KEYS_URL = 'https://app.lemonsqueezy.com/settings/api';
@@ -521,7 +521,7 @@ export function WebsiteRevenueConnect({
       <Column gap="3">
         <Column gap="1">
           <Label>Payment provider</Label>
-          <Text color="muted">Choose how Talivia should receive revenue events.</Text>
+          <Text color="muted">Choose how PageScope should receive revenue events.</Text>
         </Column>
         <div
           style={{
@@ -603,7 +603,7 @@ export function WebsiteRevenueConnect({
             <PaymentSetupStep
               number={2}
               title="Paste the key and connect"
-              detail="Talivia creates the analytics webhook and stores its signing secret automatically."
+              detail="PageScope creates the analytics webhook and stores its signing secret automatically."
             >
               <TextField
                 value={yolfiApiKey}
@@ -652,7 +652,7 @@ export function WebsiteRevenueConnect({
           <Column gap="1">
             <Label>Connect Stripe</Label>
             <Text color="muted">
-              A restricted key is enough. Talivia configures the webhook and imports recent payments
+              A restricted key is enough. PageScope configures the webhook and imports recent payments
               for you.
             </Text>
           </Column>
@@ -673,7 +673,7 @@ export function WebsiteRevenueConnect({
             <PaymentSetupStep
               number={2}
               title="Paste the key and connect"
-              detail="Talivia saves the key securely, creates the webhook, and starts the first import."
+              detail="PageScope saves the key securely, creates the webhook, and starts the first import."
             >
               <TextField
                 value={stripeApiKey}
@@ -735,7 +735,7 @@ export function WebsiteRevenueConnect({
           <Column gap="1">
             <Label>Connect Dodo Payments</Label>
             <Text color="muted">
-              Connect once and Talivia will manage payment and refund webhooks automatically.
+              Connect once and PageScope will manage payment and refund webhooks automatically.
             </Text>
           </Column>
           <div className="payment-setup-steps">
@@ -748,14 +748,14 @@ export function WebsiteRevenueConnect({
                     Create the key in Dodo
                   </InlineExternalLink>{' '}
                   for the environment you want to connect and turn on{' '}
-                  <strong>Enable write access</strong> so Talivia can manage its webhook.
+                  <strong>Enable write access</strong> so PageScope can manage its webhook.
                 </>
               }
             />
             <PaymentSetupStep
               number={2}
               title="Paste the key and connect"
-              detail="Talivia validates the account, creates an environment-specific webhook, and imports the previous 30 days for that environment."
+              detail="PageScope validates the account, creates an environment-specific webhook, and imports the previous 30 days for that environment."
             >
               <TextField
                 value={dodoApiKey}
@@ -803,7 +803,7 @@ export function WebsiteRevenueConnect({
             <PaymentSetupStep
               number={3}
               title="Link payments with traffic"
-              detail="Payment Links clicked on a tracked page are matched automatically. Checkout Sessions, Overlay, and Inline Checkout need one Talivia session value in metadata."
+              detail="Payment Links clicked on a tracked page are matched automatically. Checkout Sessions, Overlay, and Inline Checkout need one PageScope session value in metadata."
             >
               <PaymentGuideLink
                 href={PAYMENT_GUIDES.dodo}
@@ -818,7 +818,7 @@ export function WebsiteRevenueConnect({
           <Column gap="1">
             <Label>Connect LemonSqueezy</Label>
             <Text color="muted">
-              Enter your Store ID and API key. Talivia validates the store and creates the signed
+              Enter your Store ID and API key. PageScope validates the store and creates the signed
               revenue webhook automatically.
             </Text>
           </Column>
@@ -851,7 +851,7 @@ export function WebsiteRevenueConnect({
                   <InlineExternalLink href={LEMONSQUEEZY_API_KEYS_URL}>
                     Create an API key
                   </InlineExternalLink>{' '}
-                  and paste it below. Talivia stores it securely and configures the webhook.
+                  and paste it below. PageScope stores it securely and configures the webhook.
                 </>
               }
             >
@@ -898,7 +898,7 @@ export function WebsiteRevenueConnect({
           <Column gap="1">
             <Label>Connect Polar</Label>
             <Text color="muted">
-              Use a Polar Organization Access Token. Talivia will detect its organization and
+              Use a Polar Organization Access Token. PageScope will detect its organization and
               environment, create the webhook, and import your recent revenue automatically.
             </Text>
           </Column>
@@ -920,7 +920,7 @@ export function WebsiteRevenueConnect({
             <PaymentSetupStep
               number={2}
               title="Paste the authentication token"
-              detail="Talivia detects the token's organization and environment, validates every required permission, creates a signed webhook, and imports the previous 30 days of orders plus your subscriptions."
+              detail="PageScope detects the token's organization and environment, validates every required permission, creates a signed webhook, and imports the previous 30 days of orders plus your subscriptions."
             >
               <Column gap="3">
                 <Column gap="2">
@@ -970,7 +970,7 @@ export function WebsiteRevenueConnect({
             <PaymentSetupStep
               number={3}
               title="Link Polar customers with traffic"
-              detail="Choose your checkout flow and pass the Talivia session or visitor identifier described in the guide. Checkout Links can also be matched through their return URL."
+              detail="Choose your checkout flow and pass the PageScope session or visitor identifier described in the guide. Checkout Links can also be matched through their return URL."
             >
               <PaymentGuideLink
                 href={PAYMENT_GUIDES.polar}
@@ -992,7 +992,7 @@ export function WebsiteRevenueConnect({
           <div className="payment-setup-steps">
             <PaymentSetupStep
               number={1}
-              title="Create a Talivia API key"
+              title="Create a PageScope API key"
               detail="API keys are created separately for each website and must stay on your backend."
             >
               <Button

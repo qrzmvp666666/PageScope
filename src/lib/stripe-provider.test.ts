@@ -55,7 +55,7 @@ test('createStripeWebhookEndpoint sends Stripe a separate endpoint with all supp
 
   const params = new URLSearchParams(String(init.body));
   expect(params.get('url')).toBe('https://analytics.example.com/api/payments/stripe/site-1/webhook');
-  expect(params.get('description')).toBe('Talivia revenue attribution');
+  expect(params.get('description')).toBe('PageScope revenue attribution');
   expect(params.getAll('enabled_events[]')).toEqual(STRIPE_WEBHOOK_EVENTS);
   expect(params.getAll('enabled_events[]')).toContain('payment_intent.succeeded');
   expect(params.getAll('enabled_events[]')).toContain('customer.subscription.updated');
@@ -177,7 +177,7 @@ test('a completed Checkout uses the confirmation time rather than the session cr
   expect(input.occurredAt).toEqual(occurredAt);
 });
 
-test('mapStripeCheckoutSessionToPaymentInput accepts a Talivia Payment Link client reference', () => {
+test('mapStripeCheckoutSessionToPaymentInput accepts a PageScope Payment Link client reference', () => {
   const input = mapStripeCheckoutSessionToPaymentInput({
     websiteId: 'site-1',
     session: {

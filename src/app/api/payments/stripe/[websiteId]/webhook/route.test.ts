@@ -161,7 +161,7 @@ test('a failed Stripe verification is still rejected', async () => {
   expect(recordPayment).not.toHaveBeenCalled();
 });
 
-test('a successful direct PaymentIntent records revenue with Talivia session metadata', async () => {
+test('a successful direct PaymentIntent records revenue with PageScope session metadata', async () => {
   const body = JSON.stringify({
     id: 'evt_payment_intent_direct',
     type: 'payment_intent.succeeded',
@@ -384,7 +384,7 @@ test.each([
   );
 });
 
-test('a subscription invoice reads Talivia metadata from Stripe subscription details', async () => {
+test('a subscription invoice reads PageScope metadata from Stripe subscription details', async () => {
   const body = JSON.stringify({
     id: 'evt_subscription_renewal',
     type: 'invoice.paid',

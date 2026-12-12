@@ -176,7 +176,7 @@ export function WebsiteOnboardingPage() {
               <Column gap="1">
                 <Heading size="base">Install tracker</Heading>
                 <Text color="muted">
-                  Add this script before the closing body tag on every page you want Talivia to
+                  Add this script before the closing body tag on every page you want OnePage to
                   measure.
                 </Text>
               </Column>

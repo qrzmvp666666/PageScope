@@ -59,8 +59,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: getBaseUrl(headerStore),
     title: {
-      template: '%s | Talivia',
-      default: 'Talivia',
+      template: '%s | OnePage',
+      default: 'OnePage',
     },
   };
 }

@@ -7,6 +7,9 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // Next.js resolves plugin names in postcss.config.js; Vite expects plugin instances.
+  // Component tests only need CSS-module mapping, not the production CSS pipeline.
+  css: { postcss: { plugins: [] } },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],

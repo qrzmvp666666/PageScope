@@ -1,44 +1,34 @@
 'use client';
-import { Column, Grid, ListItem, Row, SearchField, Select } from '@talivia/react-zen';
+import { Column, Grid, ListItem, SearchField, Select } from '@talivia/react-zen';
 import { useState } from 'react';
 import { WebsiteControls } from '@/app/(main)/websites/[websiteId]/WebsiteControls';
 import { Panel } from '@/components/common/Panel';
 import { useDateRange, useMessages } from '@/components/hooks';
-import { FilterButtons } from '@/components/input/FilterButtons';
 import { Journey } from './Journey';
 
 const JOURNEY_STEPS = [2, 3, 4, 5, 6, 7];
-const DEFAULT_STEP = 3;
+const DEFAULT_STEP = 4;
 
-export function JourneysPage({ websiteId }: { websiteId: string }) {
+export function JourneysPage({
+  websiteId,
+  embedded = false,
+}: {
+  websiteId: string;
+  embedded?: boolean;
+}) {
   const { t, labels } = useMessages();
   const {
     dateRange: { startDate, endDate },
   } = useDateRange();
-  const [view, setView] = useState('all');
+  const [pageLimit, setPageLimit] = useState(6);
   const [steps, setSteps] = useState(DEFAULT_STEP);
   const [startStep, setStartStep] = useState('');
   const [endStep, setEndStep] = useState('');
 
-  const buttons = [
-    {
-      id: 'all',
-      label: t(labels.all),
-    },
-    {
-      id: 'views',
-      label: t(labels.views),
-    },
-    {
-      id: 'events',
-      label: t(labels.events),
-    },
-  ];
-
   return (
     <Column gap>
-      <WebsiteControls websiteId={websiteId} />
-      <Grid columns="repeat(3, 1fr)" gap>
+      {!embedded && <WebsiteControls websiteId={websiteId} />}
+      <Grid columns={{ base: '1fr', md: 'repeat(4, 1fr)' }} gap>
         <Select label={t(labels.steps)} value={steps} defaultValue={steps} onChange={setSteps}>
           {JOURNEY_STEPS.map(step => (
             <ListItem key={step} id={step}>
@@ -48,7 +38,8 @@ export function JourneysPage({ websiteId }: { websiteId: string }) {
         </Select>
         <Column>
           <SearchField
-            label={t(labels.startStep)}
+            label="Entry page (exact path)"
+            aria-label="Entry page (exact path)"
             value={startStep}
             onSearch={setStartStep}
             delay={1000}
@@ -56,17 +47,22 @@ export function JourneysPage({ websiteId }: { websiteId: string }) {
         </Column>
         <Column>
           <SearchField
-            label={t(labels.endStep)}
+            label="Session includes page (exact path)"
+            aria-label="Session includes page (exact path)"
             value={endStep}
             onSearch={setEndStep}
             delay={1000}
           />
         </Column>
+        <Select label="Pages per step" value={pageLimit} onChange={setPageLimit}>
+          {[4, 6, 8].map(n => (
+            <ListItem key={n} id={n}>
+              {n}
+            </ListItem>
+          ))}
+        </Select>
       </Grid>
-      <Row justifyContent="flex-end">
-        <FilterButtons items={buttons} value={view} onChange={setView} />
-      </Row>
-      <Panel height="900px" allowFullscreen>
+      <Panel title="Page journeys" allowFullscreen>
         <Journey
           websiteId={websiteId}
           startDate={startDate}
@@ -74,7 +70,8 @@ export function JourneysPage({ websiteId }: { websiteId: string }) {
           steps={steps}
           startStep={startStep}
           endStep={endStep}
-          view={view}
+          view="views"
+          pageLimit={pageLimit}
         />
       </Panel>
     </Column>

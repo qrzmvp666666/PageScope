@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isValidTimezone, normalizeTimezone } from '@/lib/date';
-import { UNIT_TYPES } from './constants';
+import { FUNNEL_STEPS_MAX, UNIT_TYPES } from './constants';
 
 export const timezoneParam = z
   .string()
@@ -159,13 +159,12 @@ export const operatorParam = z.enum([
 
 export const goalReportSchema = z.object({
   type: z.literal('goal'),
-  parameters: z
-    .object({
-      startDate: z.coerce.date(),
-      endDate: z.coerce.date(),
-      type: z.string(),
-      value: z.string(),
-    }),
+  parameters: z.object({
+    startDate: z.coerce.date(),
+    endDate: z.coerce.date(),
+    type: z.string(),
+    value: z.string(),
+  }),
 });
 
 export const funnelReportSchema = z.object({
@@ -173,7 +172,10 @@ export const funnelReportSchema = z.object({
   parameters: z.object({
     startDate: z.coerce.date(),
     endDate: z.coerce.date(),
-    window: z.coerce.number().positive(),
+    window: z.preprocess(
+      value => (value == null || (typeof value === 'string' && value.trim() === '') ? null : value),
+      z.coerce.number().positive().nullable(),
+    ),
     steps: z
       .array(
         z.object({
@@ -191,7 +193,7 @@ export const funnelReportSchema = z.object({
         }),
       )
       .min(2)
-      .max(8),
+      .max(FUNNEL_STEPS_MAX),
   }),
 });
 
@@ -200,7 +202,7 @@ export const journeyReportSchema = z.object({
   parameters: z.object({
     startDate: z.coerce.date(),
     endDate: z.coerce.date(),
-    steps: z.coerce.number().min(2).max(7),
+    steps: z.coerce.number().int().min(2).max(7),
     startStep: z.string().optional(),
     endStep: z.string().optional(),
     eventType: z.coerce.number().int().positive().optional(),

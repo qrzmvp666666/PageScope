@@ -12,8 +12,8 @@ export default function ({ children }) {
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | Talivia',
-    default: 'Talivia',
+    template: '%s | OnePage',
+    default: 'OnePage',
   },
   robots: {
     index: false,

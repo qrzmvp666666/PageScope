@@ -48,7 +48,7 @@ export function LoginForm({ returnUrl, initialError }: LoginFormProps) {
       <Icon size="lg">
         <Logo />
       </Icon>
-      <Heading>Talivia</Heading>
+      <Heading>OnePage</Heading>
       <Form
         className="talivia-auth-email-form"
         onSubmit={handleSubmit}

@@ -10,11 +10,13 @@ import {
   Tabs,
   Text,
 } from '@talivia/react-zen';
+import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Avatar } from '@/components/common/Avatar';
 import { DateDistance } from '@/components/common/DateDistance';
 import { Favicon } from '@/components/common/Favicon';
+import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
 import { useDateParameters, useLocale, useMessages } from '@/components/hooks';
 import { useWebsiteEventsSeriesQuery } from '@/components/hooks/queries/useWebsiteEventsSeriesQuery';
@@ -25,6 +27,8 @@ import { DualMetricTable } from '@/components/metrics/DualMetricTable';
 import { SessionActivityHeatmap } from '@/components/metrics/SessionActivityHeatmap';
 import { CHART_COLORS } from '@/lib/constants';
 import { formatLongNumber } from '@/lib/format';
+import { FunnelsPage } from './(reports)/funnels/FunnelsPage';
+import { JourneysPage } from './(reports)/journeys/JourneysPage';
 import { SessionLink } from './sessions/SessionDetails';
 import { SessionMeta } from './sessions/SessionMeta';
 import { getSessionSource, hasSessionSourceFavicon } from './sessions/sessionDisplay';
@@ -603,7 +607,11 @@ function EventsOverviewPanel({
     pageSize: 10,
     search: '',
   });
-  const { data: statsData } = useWebsiteStatsQuery({ websiteId });
+  const {
+    data: statsData,
+    isLoading: paymentsLoading,
+    error: paymentsError,
+  } = useWebsiteStatsQuery({ websiteId });
   const rows = (Array.isArray(data) ? data : []) as EventSeriesRow[];
   const overview = useMemo(() => buildEventsOverview(rows), [rows]);
   const payments = statsData?.latestPayments?.slice(0, 10) || [];
@@ -639,7 +647,6 @@ function EventsOverviewPanel({
           <TabList className="talivia-dashboard-panel-tabs">
             <Tab id="sessions">Visitors</Tab>
             <Tab id="events">Events</Tab>
-            <Tab id="funnels">Funnels</Tab>
             <Tab id="journey">Journey</Tab>
             <Tab id="payments">Payments</Tab>
           </TabList>
@@ -700,22 +707,19 @@ function EventsOverviewPanel({
             </div>
           </Grid>
         </TabPanel>
-        {['funnels', 'journey'].map(tab => (
-          <TabPanel key={tab} id={tab}>
-            <Row
-              alignItems="center"
-              justifyContent="center"
-              style={{ minHeight: EVENTS_OVERVIEW_HEIGHT }}
-            >
-              <Text color="muted" weight="bold">
-                Coming soon
-              </Text>
-            </Row>
-          </TabPanel>
-        ))}
+        <TabPanel id="journey">
+          <div style={{ minHeight: EVENTS_OVERVIEW_HEIGHT, padding: 20 }}>
+            {selectedTab === 'journey' && <JourneysPage websiteId={websiteId} embedded />}
+          </div>
+        </TabPanel>
         <TabPanel id="payments">
           <div style={{ minHeight: EVENTS_OVERVIEW_HEIGHT, padding: '10px 0' }}>
-            <WebsitePaymentsList payments={payments} />
+            <Row justifyContent="flex-end" paddingX="5" paddingY="2">
+              <Link href={`/app/${websiteId}/settings#payments`}>Payment settings</Link>
+            </Row>
+            <LoadingPanel data={statsData} isLoading={paymentsLoading} error={paymentsError}>
+              <WebsitePaymentsList payments={payments} />
+            </LoadingPanel>
           </div>
         </TabPanel>
       </Tabs>
@@ -879,6 +883,9 @@ export function WebsitePanels({
       </Grid>
 
       <EventsOverviewPanel websiteId={websiteId} onOpenAnalytics={onOpenAnalytics} />
+      <section aria-label="Funnels" style={{ minWidth: 0 }}>
+        <FunnelsPage websiteId={websiteId} embedded />
+      </section>
     </Grid>
   );
 }

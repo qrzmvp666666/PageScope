@@ -18,7 +18,7 @@ export interface FunnelStep {
 export interface FunnelParameters {
   startDate: Date;
   endDate: Date;
-  window: number;
+  window?: number | null;
   steps: Array<FunnelStep>;
 }
 
@@ -94,7 +94,7 @@ async function relationalQuery(
 
   function getFunnelQuery(
     steps: Array<FunnelStep>,
-    window: number,
+    window: number | null | undefined,
   ): {
     levelOneQuery: string;
     levelQuery: string;
@@ -149,10 +149,8 @@ async function relationalQuery(
             join website_event we
                 on l.visitor_id = we.visitor_id
             where we.website_id = {{websiteId::uuid}}
-                and we.created_at between l.created_at and ${getAddIntervalQuery(
-                  `l.created_at `,
-                  `${window} minute`,
-                )}
+                and we.created_at >= l.created_at
+                ${window == null ? '' : `and we.created_at <= ${getAddIntervalQuery('l.created_at ', `${window} minute`)}`}
                 and we.${column} ${operator} {{${i}}}
                 and we.created_at <= {{endDate}}
                 ${existsClause}
@@ -246,7 +244,7 @@ async function clickhouseQuery(
 
   function getFunnelQuery(
     steps: Array<FunnelStep>,
-    window: number,
+    window: number | null | undefined,
   ): {
     levelOneQuery: string;
     levelQuery: string;
@@ -298,7 +296,8 @@ async function clickhouseQuery(
             from level${i} x
             join level0 y
             on x.visitor_id = y.visitor_id
-            where y.created_at between x.created_at and x.created_at + interval ${window} minute
+            where y.created_at >= x.created_at
+                ${window == null ? '' : `and y.created_at <= x.created_at + interval ${window} minute`}
                 and y.${column} ${operator} {param${i}:String}
                 ${eventDataClause}
           )`;

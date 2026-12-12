@@ -9,7 +9,7 @@ export default function NotFound() {
           <span className={styles.eyebrow}>404</span>
           <h1 id="not-found-title">This page slipped out of attribution.</h1>
           <p>
-            The link may be old, moved, or typed with a tiny mistake. Head back to Talivia and keep
+            The link may be old, moved, or typed with a tiny mistake. Head back to OnePage and keep
             the revenue trail clean.
           </p>
           <div className={styles.actions}>

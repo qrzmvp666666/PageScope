@@ -28,7 +28,7 @@ export default async function ({
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | Talivia',
-    default: 'Websites | Talivia',
+    template: '%s | OnePage',
+    default: 'Websites | OnePage',
   },
 };

@@ -64,3 +64,8 @@ test('consumes a rejected login mutation without navigating', async () => {
   });
   expect(window.location.pathname).toBe('/login');
 });
+
+test('shows the OnePage brand on the login screen', () => {
+  render(<LoginForm />);
+  expect(screen.getByRole('heading', { name: 'OnePage' })).toBeInTheDocument();
+});

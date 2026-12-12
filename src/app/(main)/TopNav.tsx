@@ -24,7 +24,7 @@ export function TopNav({ showUser = true }: { showUser?: boolean }) {
         <Row alignItems="center" gap="2" minWidth="0">
           <Link href={renderUrl('/app', false)} style={{ color: 'inherit', textDecoration: 'none' }}>
             <IconLabel icon={<Logo />}>
-              <Text weight="bold">Talivia</Text>
+              <Text weight="bold">OnePage</Text>
             </IconLabel>
           </Link>
         </Row>

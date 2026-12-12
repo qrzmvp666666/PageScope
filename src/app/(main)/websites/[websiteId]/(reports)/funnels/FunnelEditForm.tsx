@@ -20,9 +20,8 @@ import { useReportQuery } from '@/components/hooks/queries/useReportQuery';
 import { Plus, X } from '@/components/icons';
 import { ActionSelect } from '@/components/input/ActionSelect';
 import { LookupField } from '@/components/input/LookupField';
+import { FUNNEL_STEPS_MAX } from '@/lib/constants';
 import { EventDataFilterRow, useEventDataDateRange } from './EventDataFilterRow';
-
-const FUNNEL_STEPS_MAX = 8;
 
 function StepRow({
   index,
@@ -171,7 +170,20 @@ export function FunnelEditForm({
     [key: string]: unknown;
   }) => {
     await mutateAsync(
-      { ...data, id, name, type: 'funnel', websiteId, parameters },
+      {
+        ...data,
+        id,
+        name,
+        type: 'funnel',
+        websiteId,
+        parameters: {
+          ...parameters,
+          window:
+            parameters.window == null || String(parameters.window).trim() === ''
+              ? null
+              : Number(parameters.window),
+        },
+      },
       {
         onSuccess: async () => {
           touch('reports:funnel');
@@ -189,7 +201,7 @@ export function FunnelEditForm({
 
   const defaultValues = {
     name: data?.name || '',
-    window: data?.parameters?.window || 60,
+    window: data?.parameters?.window ?? '',
     steps: (data?.parameters?.steps || [{ type: 'path', value: '' }]).map(step => ({
       ...step,
       filters: step.filters || [],
@@ -201,8 +213,19 @@ export function FunnelEditForm({
       <FormField name="name" label={t(labels.name)} rules={{ required: t(labels.required) }}>
         <TextField autoFocus />
       </FormField>
-      <FormField name="window" label={t(labels.window)} rules={{ required: t(labels.required) }}>
-        <TextField />
+      <FormField
+        name="window"
+        label={t(labels.window)}
+        description="Minutes between steps. Leave blank for no time limit within the selected date range."
+        rules={{
+          validate: value =>
+            value == null ||
+            String(value).trim() === '' ||
+            (Number.isFinite(Number(value)) && Number(value) > 0) ||
+            'Enter a positive number of minutes, or leave blank.',
+        }}
+      >
+        <TextField aria-label={t(labels.window)} inputMode="decimal" placeholder="No time limit" />
       </FormField>
       <FormFieldArray
         name="steps"

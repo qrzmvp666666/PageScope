@@ -1,19 +1,11 @@
-import { Column, Focusable, Icon, Row, Text, Tooltip, TooltipTrigger } from '@talivia/react-zen';
-import classNames from 'classnames';
+'use client';
 import { useMemo, useState } from 'react';
-import { firstBy } from 'thenby';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
-import { useEscapeKey, useMessages } from '@/components/hooks';
+import { useEscapeKey } from '@/components/hooks';
 import { useResultQuery } from '@/components/hooks/queries/useResultQuery';
-import { File } from '@/components/icons';
-import { Lightning } from '@/components/svg';
-import { objectToArray } from '@/lib/data';
-import { formatLongNumber } from '@/lib/format';
+import type { JourneyTransition } from '@/queries/sql/reports/getJourney';
 import styles from './Journey.module.css';
-
-const NODE_HEIGHT = 60;
-const NODE_GAP = 10;
-const LINE_WIDTH = 3;
+import { buildJourney, type PathNode, pageLabel } from './journey-chart';
 
 export interface JourneyProps {
   websiteId: string;
@@ -22,281 +14,234 @@ export interface JourneyProps {
   steps: number;
   startStep?: string;
   endStep?: string;
-  view: string;
+  view?: string;
+  pageLimit?: number;
 }
+const number = (n: number) => n.toLocaleString();
+const percent = (n: number, total: number) => `${total ? ((100 * n) / total).toFixed(1) : '0.0'}%`;
 
-const EVENT_TYPES = {
-  views: 1,
-  events: 2,
-};
-
-export function Journey({ websiteId, steps, startStep, endStep, view }: JourneyProps) {
-  const [selectedNode, setSelectedNode] = useState(null);
-  const [activeNode, setActiveNode] = useState(null);
-  const { t, labels } = useMessages();
-  const { data, error, isLoading } = useResultQuery<any>('journey', {
+export function Journey({
+  websiteId,
+  startDate,
+  endDate,
+  steps,
+  startStep,
+  endStep,
+  pageLimit = 6,
+}: JourneyProps) {
+  const { data, error, isLoading } = useResultQuery<JourneyTransition[]>('journey', {
     websiteId,
+    startDate,
+    endDate,
     steps,
     startStep,
     endStep,
-    view,
-    eventType: EVENT_TYPES[view],
+    eventType: 1,
   });
-
-  useEscapeKey(() => setSelectedNode(null));
-
-  const columns = useMemo(() => {
-    if (!data) {
-      return [];
+  const graph = useMemo(() => buildJourney(data || [], steps, pageLimit), [data, steps, pageLimit]);
+  const [selection, setSelection] = useState<{ data: JourneyTransition[]; id: string } | null>(
+    null,
+  );
+  const [hover, setHover] = useState<string | null>(null);
+  const selected = selection?.data === data ? graph.nodes.find(n => n.id === selection.id) : null;
+  const otherPages = new Map<string, number>();
+  if (selected?.kind === 'other') {
+    const shown = new Set(
+      graph.columns[selected.step].filter(n => n.kind === 'page').map(n => n.page),
+    );
+    for (const row of data || []) {
+      if (row.step === selected.step + 1 && !shown.has(row.source)) {
+        otherPages.set(row.source, (otherPages.get(row.source) || 0) + row.count);
+      }
     }
-
-    const selectedPaths = selectedNode?.paths ?? [];
-    const activePaths = activeNode?.paths ?? [];
-    const columns = [];
-
-    for (let columnIndex = 0; columnIndex < +steps; columnIndex++) {
-      const nodes = {};
-
-      data.forEach(({ items, count }: any, nodeIndex: any) => {
-        const name = items[columnIndex];
-
-        if (name) {
-          const selected = !!selectedPaths.find(({ items }) => items[columnIndex] === name);
-          const active = selected && !!activePaths.find(({ items }) => items[columnIndex] === name);
-
-          if (!nodes[name]) {
-            const paths = data.filter(({ items }) => items[columnIndex] === name);
-
-            nodes[name] = {
-              name,
-              count,
-              totalCount: count,
-              nodeIndex,
-              columnIndex,
-              selected,
-              active,
-              paths,
-              pathMap: paths.map(({ items, count }) => ({
-                [`${columnIndex}:${items.join(':')}`]: count,
-              })),
-            };
-          } else {
-            nodes[name].totalCount += count;
-          }
-        }
-      });
-
-      columns.push({
-        nodes: objectToArray(nodes).sort(firstBy('total', -1)),
-      });
+  }
+  const focused = graph.nodes.find(n => n.id === hover) || selected;
+  useEscapeKey(() => setSelection(null));
+  const connected = new Set([focused?.id]);
+  graph.links.forEach(link => {
+    if (link.source.id === focused?.id || link.target.id === focused?.id) {
+      connected.add(link.source.id);
+      connected.add(link.target.id);
     }
-
-    columns.forEach((column, columnIndex) => {
-      const nodes = column.nodes.map(
-        (
-          currentNode: { totalCount: number; name: string; selected: boolean },
-          currentNodeIndex: any,
-        ) => {
-          const previousNodes = columns[columnIndex - 1]?.nodes;
-          let selectedCount = previousNodes ? 0 : currentNode.totalCount;
-          let activeCount = selectedCount;
-
-          const lines =
-            previousNodes?.reduce((arr: any[][], previousNode: any, previousNodeIndex: number) => {
-              const fromCount = selectedNode?.paths.reduce((sum, path) => {
-                if (
-                  previousNode.name === path.items[columnIndex - 1] &&
-                  currentNode.name === path.items[columnIndex]
-                ) {
-                  sum += path.count;
-                }
-                return sum;
-              }, 0);
-
-              if (currentNode.selected && previousNode.selected && fromCount) {
-                arr.push([previousNodeIndex, currentNodeIndex]);
-                selectedCount += fromCount;
-
-                if (previousNode.active) {
-                  activeCount += fromCount;
-                }
-              }
-
-              return arr;
-            }, []) || [];
-
-          return { ...currentNode, selectedCount, activeCount, lines };
-        },
-      );
-
-      const visitorCount = nodes.reduce(
-        (sum: number, { selected, selectedCount, active, activeCount, totalCount }) => {
-          if (!selectedNode) {
-            sum += totalCount;
-          } else if (!activeNode && selectedNode && selected) {
-            sum += selectedCount;
-          } else if (activeNode && active) {
-            sum += activeCount;
-          }
-          return sum;
-        },
-        0,
-      );
-
-      const previousTotal = columns[columnIndex - 1]?.visitorCount ?? 0;
-      const dropOff =
-        previousTotal > 0 ? ((visitorCount - previousTotal) / previousTotal) * 100 : 0;
-
-      Object.assign(column, { nodes, visitorCount, dropOff });
-    });
-
-    return columns;
-  }, [data, selectedNode, activeNode]);
-
-  const handleClick = (name: string, columnIndex: number, paths: any[]) => {
-    if (name !== selectedNode?.name || columnIndex !== selectedNode?.columnIndex) {
-      setSelectedNode({ name, columnIndex, paths });
-    } else {
-      setSelectedNode(null);
-    }
-    setActiveNode(null);
-  };
-
+  });
+  const select = (node: PathNode) =>
+    setSelection(selected?.id === node.id ? null : { data, id: node.id });
   return (
-    <LoadingPanel data={data} isLoading={isLoading} error={error} height="100%">
+    <LoadingPanel data={data} error={error} isLoading={isLoading}>
       <div className={styles.container}>
-        <div className={styles.view}>
-          {columns.map(({ visitorCount, nodes }, columnIndex) => {
-            return (
-              <div
-                key={columnIndex}
-                className={classNames(styles.column, {
-                  [styles.selected]: selectedNode,
-                  [styles.active]: activeNode,
-                })}
-              >
-                <div className={styles.header}>
-                  <div className={styles.num}>{columnIndex + 1}</div>
-                  <div className={styles.stats}>
-                    <div className={styles.visitors} title={visitorCount}>
-                      {formatLongNumber(visitorCount)} {t(labels.visitors)}
-                    </div>
-                  </div>
-                </div>
-                <div className={styles.nodes}>
-                  {nodes.map(
-                    ({
-                      name,
-                      totalCount,
-                      selected,
-                      active,
-                      paths,
-                      activeCount,
-                      selectedCount,
-                      lines,
-                    }) => {
-                      const nodeCount = selected
-                        ? active
-                          ? activeCount
-                          : selectedCount
-                        : totalCount;
-
-                      const remaining =
-                        columnIndex > 0
-                          ? Math.round((nodeCount / columns[columnIndex - 1]?.visitorCount) * 100)
-                          : 0;
-
-                      const dropped = 100 - remaining;
-
-                      return (
-                        <div
-                          key={name}
-                          className={styles.wrapper}
-                          onMouseEnter={() =>
-                            selected && setActiveNode({ name, columnIndex, paths })
-                          }
-                          onMouseLeave={() => selected && setActiveNode(null)}
-                        >
-                          <div
-                            className={classNames(styles.node, {
-                              [styles.selected]: selected,
-                              [styles.active]: active,
-                            })}
-                            onClick={() => handleClick(name, columnIndex, paths)}
-                          >
-                            <Row alignItems="center" className={styles.name} title={name} gap>
-                              <Icon>{name.startsWith('/') ? <File /> : <Lightning />}</Icon>
-                              <Text truncate>{name}</Text>
-                            </Row>
-                            <div className={styles.count} title={nodeCount}>
-                              <TooltipTrigger
-                                delay={0}
-                                isDisabled={columnIndex === 0 || (selectedNode && !selected)}
-                              >
-                                <Focusable>
-                                  <div role="button">{formatLongNumber(nodeCount)}</div>
-                                </Focusable>
-                                <Tooltip placement="top" offset={20} className="talivia-tooltip">
-                                  <Text transform="lowercase" color="red">
-                                    {`${dropped}% ${t(labels.dropoff)}`}
-                                  </Text>
-                                  <Column>
-                                    <Text transform="lowercase">
-                                      {`${remaining}% ${t(labels.conversion)}`}
-                                    </Text>
-                                  </Column>
-                                </Tooltip>
-                              </TooltipTrigger>
-                            </div>
-                            {columnIndex < columns.length &&
-                              lines.map(([fromIndex, nodeIndex], i) => {
-                                const height =
-                                  (Math.abs(nodeIndex - fromIndex) + 1) * (NODE_HEIGHT + NODE_GAP) -
-                                  NODE_GAP;
-                                const midHeight =
-                                  (Math.abs(nodeIndex - fromIndex) - 1) * (NODE_HEIGHT + NODE_GAP) +
-                                  NODE_GAP +
-                                  LINE_WIDTH;
-                                const nodeName = columns[columnIndex - 1]?.nodes[fromIndex].name;
-
-                                return (
-                                  <div
-                                    key={`${fromIndex}${nodeIndex}${i}`}
-                                    className={classNames(styles.line, {
-                                      [styles.active]:
-                                        active &&
-                                        activeNode?.paths.find(
-                                          (path: { items: any[] }) =>
-                                            path.items[columnIndex] === name &&
-                                            path.items[columnIndex - 1] === nodeName,
-                                        ),
-                                      [styles.up]: fromIndex < nodeIndex,
-                                      [styles.down]: fromIndex > nodeIndex,
-                                      [styles.flat]: fromIndex === nodeIndex,
-                                    })}
-                                    style={{ height }}
-                                  >
-                                    <div className={classNames(styles.segment, styles.start)} />
-                                    <div
-                                      className={classNames(styles.segment, styles.mid)}
-                                      style={{
-                                        height: midHeight,
-                                      }}
-                                    />
-                                    <div className={classNames(styles.segment, styles.end)} />
-                                  </div>
-                                );
-                              })}
-                          </div>
-                        </div>
-                      );
-                    },
-                  )}
-                </div>
-              </div>
-            );
-          })}
+        <div className={styles.summary}>
+          <div>
+            <strong>{number(graph.total)}</strong> sessions <span>· Page journeys</span>
+          </div>
+          {selected ? (
+            <button type="button" onClick={() => setSelection(null)}>
+              Clear selection ×
+            </button>
+          ) : (
+            <span>Click a page to inspect its incoming and outgoing traffic</span>
+          )}
         </div>
+        <div className={styles.scroll}>
+          <svg
+            width={graph.width}
+            height={graph.height}
+            role="group"
+            aria-label="Page journey flow diagram"
+          >
+            {graph.columns.map((column, i) => (
+              <g key={i}>
+                <text x={24 + i * 310} y={20} className={styles.columnTitle}>
+                  {i === 0 ? 'Entry page' : `Step ${i + 1}`}
+                </text>
+                <text x={24 + i * 310} y={39} className={styles.columnCount}>
+                  {number(
+                    column.filter(n => n.kind !== 'exit').reduce((sum, n) => sum + n.count, 0),
+                  )}{' '}
+                  sessions
+                </text>
+              </g>
+            ))}
+            {graph.links.map(link => (
+              <path
+                key={`${link.source.id}-${link.target.id}`}
+                d={link.path}
+                fill={link.source.color}
+                className={styles.ribbon}
+                opacity={
+                  !focused || link.source.id === focused.id || link.target.id === focused.id
+                    ? 0.36
+                    : 0.045
+                }
+              >
+                <title>
+                  {pageLabel(link.source)} → {pageLabel(link.target)}: {number(link.count)} sessions
+                  · {percent(link.count, link.source.count)} of source
+                </title>
+              </path>
+            ))}
+            {graph.nodes.map(node => (
+              <g
+                key={node.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selected?.id === node.id}
+                aria-label={`${pageLabel(node)}, step ${node.step + 1}, ${number(node.count)} sessions`}
+                className={styles.node}
+                opacity={!focused || connected.has(node.id) ? 1 : 0.3}
+                onClick={() => select(node)}
+                onMouseEnter={() => setHover(node.id)}
+                onMouseLeave={() => setHover(null)}
+                onFocus={() => setHover(node.id)}
+                onBlur={() => setHover(null)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    select(node);
+                  }
+                }}
+              >
+                <title>
+                  {pageLabel(node)}: {number(node.count)} sessions ·{' '}
+                  {percent(node.count, graph.total)} of entry sessions
+                </title>
+                <rect
+                  x={node.x}
+                  y={node.y}
+                  width={154}
+                  height={Math.max(node.height, 1)}
+                  fill={node.color}
+                  fillOpacity={0.12}
+                  stroke={node.color}
+                  strokeWidth={selected?.id === node.id ? 2.5 : 1}
+                  rx={3}
+                />
+                <rect
+                  x={node.x}
+                  y={node.y}
+                  width={4}
+                  height={Math.max(node.height, 1)}
+                  fill={node.color}
+                  rx={2}
+                />
+                <text
+                  x={node.x + 10}
+                  y={node.y + (node.height > 48 ? node.height / 2 - 3 : node.height + 15)}
+                  className={styles.label}
+                >
+                  {pageLabel(node).length > 21
+                    ? `${pageLabel(node).slice(0, 20)}…`
+                    : pageLabel(node)}
+                </text>
+                <text
+                  x={node.x + 10}
+                  y={node.y + (node.height > 48 ? node.height / 2 + 15 : node.height + 30)}
+                  className={styles.count}
+                >
+                  {number(node.count)} · {percent(node.count, graph.total)}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
+        {selected && (
+          <div className={styles.inspector}>
+            <strong>{pageLabel(selected)}</strong>
+            <span>
+              Step {selected.step + 1} · {number(selected.count)} sessions ·{' '}
+              {percent(selected.count, graph.total)} of entries
+            </span>
+            {selected.kind === 'other' && (
+              <div className={styles.otherPages}>
+                <b>Pages in this group</b>
+                {[...otherPages]
+                  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                  .map(([page, count]) => (
+                    <div className={styles.detailRow} key={page}>
+                      <span>{page}</span>
+                      <span>{number(count)} sessions</span>
+                    </div>
+                  ))}
+              </div>
+            )}
+            <div className={styles.inspectorColumns}>
+              {(['incoming', 'outgoing'] as const).map(direction => {
+                const links = graph.links
+                  .filter(
+                    l => (direction === 'incoming' ? l.target.id : l.source.id) === selected.id,
+                  )
+                  .sort((a, b) => b.count - a.count);
+                return (
+                  <div key={direction}>
+                    <b>{direction === 'incoming' ? 'Previous pages' : 'Next pages'}</b>
+                    {links.length ? (
+                      links.map(l => (
+                        <div className={styles.detailRow} key={`${l.source.id}-${l.target.id}`}>
+                          <span>{pageLabel(direction === 'incoming' ? l.source : l.target)}</span>
+                          <span>
+                            {number(l.count)} · {percent(l.count, selected.count)}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <p>
+                        {direction === 'incoming'
+                          ? 'First observed page in the selected period.'
+                          : selected.kind === 'exit'
+                            ? 'No further pageview observed in this period.'
+                            : 'End of displayed steps. Increase steps to explore further.'}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <p className={styles.note}>
+          All matching sessions are counted, not just the most common paths. Consecutive views of
+          the same page are merged. Other pages retain the remaining traffic. Exit means no next
+          pageview was observed within the selected period, not a confirmed browser close.
+        </p>
       </div>
     </LoadingPanel>
   );

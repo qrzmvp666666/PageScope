@@ -11,265 +11,94 @@ export interface JourneyParameters {
   endStep?: string;
 }
 
-export interface JourneyResult {
-  e1: string;
-  e2: string;
-  e3: string;
-  e4: string;
-  e5: string;
-  e6: string;
-  e7: string;
+/** One counted transition per session and position, not a sampled list of full paths. */
+export interface JourneyTransition {
+  step: number;
+  source: string;
+  target: string | null;
   count: number;
 }
 
 export async function getJourney(
   ...args: [websiteId: string, parameters: JourneyParameters, filters: QueryFilters]
-) {
+): Promise<JourneyTransition[]> {
   return runQuery({
-    [PRISMA]: () => relationalQuery(...args),
-    [CLICKHOUSE]: () => clickhouseQuery(...args),
+    [PRISMA]: () => query(false, ...args),
+    [CLICKHOUSE]: () => query(true, ...args),
   });
 }
 
-async function relationalQuery(
+async function query(
+  ch: boolean,
   websiteId: string,
-  parameters: JourneyParameters,
+  { startDate, endDate, steps, startStep, endStep }: JourneyParameters,
   filters: QueryFilters,
-): Promise<JourneyResult[]> {
-  const { startDate, endDate, steps, startStep, endStep } = parameters;
-  const { rawQuery, parseFilters } = prisma;
-  const { sequenceQuery, startStepQuery, endStepQuery, params } = getJourneyQuery(
-    steps,
-    startStep,
-    endStep,
-  );
-  const { filterQuery, joinSessionQuery, cohortQuery, queryParams } = parseFilters({
-    ...filters,
-    websiteId,
-    startDate,
-    endDate,
-  });
-
-  function getJourneyQuery(
-    steps: number,
-    startStep?: string,
-    endStep?: string,
-  ): {
-    sequenceQuery: string;
-    startStepQuery: string;
-    endStepQuery: string;
-    params: Record<string, string>;
-  } {
-    const params: { startStep?: string; endStep?: string } = {};
-    let sequenceQuery = '';
-    let startStepQuery = '';
-    let endStepQuery = '';
-
-    // create sequence query
-    let selectQuery = '';
-    let maxQuery = '';
-    let groupByQuery = '';
-
-    for (let i = 1; i <= steps; i++) {
-      const endQuery = i < steps ? ',' : '';
-      selectQuery += `s.e${i},`;
-      maxQuery += `\nmax(CASE WHEN event_number = ${i} THEN "event" ELSE NULL END) AS e${i}${endQuery}`;
-      groupByQuery += `s.e${i}${endQuery} `;
-    }
-
-    sequenceQuery = `\nsequences as (
-          select ${selectQuery}
-          count(*) count
-      FROM (
-        select session_id,
-            ${maxQuery}
-        FROM events
-        group by session_id) s
-      group by ${groupByQuery})
-    `;
-
-    // create start Step params query
-    if (startStep) {
-      startStepQuery = `and e1 = {{startStep}}`;
-      params.startStep = startStep;
-    }
-
-    // create end Step params query
-    if (endStep) {
-      for (let i = 1; i < steps; i++) {
-        const startQuery = i === 1 ? 'and (' : '\nor ';
-        endStepQuery += `${startQuery}(e${i} = {{endStep}} and e${i + 1} is null) `;
-      }
-      endStepQuery += `\nor (e${steps} = {{endStep}}))`;
-
-      params.endStep = endStep;
-    }
-
-    return {
-      sequenceQuery,
-      startStepQuery,
-      endStepQuery,
-      params,
-    };
-  }
-
-  return rawQuery(
-    `
-    WITH events AS (
-      select distinct
-          website_event.session_id,
-          website_event.referrer_path,
-          coalesce(nullIf(website_event.event_name, ''), website_event.url_path) "event",
-          row_number() OVER (PARTITION BY session_id ORDER BY website_event.created_at) AS event_number
-      from website_event
+): Promise<JourneyTransition[]> {
+  const db = ch ? clickhouse : prisma;
+  // Journey is page-based even for old saved reports that requested mixed events.
+  const options = { ...filters, eventType: 1, websiteId, startDate, endDate };
+  const parsed = ch ? clickhouse.parseFilters(options) : prisma.parseFilters(options);
+  const { filterQuery, cohortQuery, queryParams } = parsed;
+  const joinSessionQuery = 'joinSessionQuery' in parsed ? parsed.joinSessionQuery : '';
+  const param = (name: string, type = 'String') =>
+    ch ? `{${name}:${type}}` : `{{${name}${type === 'UUID' ? '::uuid' : ''}}}`;
+  const page = ch ? 'toNullable(url_path)' : 'url_path';
+  const frame = 'ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING';
+  const lag = ch ? 'lagInFrame' : 'lag';
+  const lead = ch ? 'leadInFrame' : 'lead';
+  const rows = await db.rawQuery(
+    `WITH matching_sessions AS (
+      SELECT DISTINCT website_event.session_id
+      FROM website_event
       ${cohortQuery}
-      ${joinSessionQuery}
-      where website_event.website_id = {{websiteId::uuid}}
-        and website_event.created_at between {{startDate}} and {{endDate}}
-        ${filterQuery}),
-    ${sequenceQuery}
-    select *
-    from sequences
-    where 1 = 1
-    ${startStepQuery}
-    ${endStepQuery}
-    order by count desc
-    limit 100
-    `,
-    {
-      ...params,
-      ...queryParams,
-    },
-  ).then(parseResult);
-}
-
-async function clickhouseQuery(
-  websiteId: string,
-  parameters: JourneyParameters,
-  filters: QueryFilters,
-): Promise<JourneyResult[]> {
-  const { startDate, endDate, steps, startStep, endStep } = parameters;
-  const { rawQuery, parseFilters } = clickhouse;
-  const { sequenceQuery, startStepQuery, endStepQuery, params } = getJourneyQuery(
-    steps,
-    startStep,
-    endStep,
-  );
-  const { filterQuery, cohortQuery, queryParams } = parseFilters({
-    ...filters,
-    websiteId,
-    startDate,
-    endDate,
-  });
-
-  function getJourneyQuery(
-    steps: number,
-    startStep?: string,
-    endStep?: string,
-  ): {
-    sequenceQuery: string;
-    startStepQuery: string;
-    endStepQuery: string;
-    params: Record<string, string>;
-  } {
-    const params: { startStep?: string; endStep?: string } = {};
-    let sequenceQuery = '';
-    let startStepQuery = '';
-    let endStepQuery = '';
-
-    // create sequence query
-    let selectQuery = '';
-    let maxQuery = '';
-    let groupByQuery = '';
-
-    for (let i = 1; i <= steps; i++) {
-      const endQuery = i < steps ? ',' : '';
-      selectQuery += `s.e${i},`;
-      maxQuery += `\nmax(CASE WHEN event_number = ${i} THEN "event" ELSE NULL END) AS e${i}${endQuery}`;
-      groupByQuery += `s.e${i}${endQuery} `;
-    }
-
-    sequenceQuery = `\nsequences as (
-          select ${selectQuery}
-          count(*) count
-      FROM (
-        select session_id,
-            ${maxQuery}
-        FROM events
-        group by session_id) s
-      group by ${groupByQuery})
-    `;
-
-    // create start Step params query
-    if (startStep) {
-      startStepQuery = `and e1 = {startStep:String}`;
-      params.startStep = startStep;
-    }
-
-    // create end Step params query
-    if (endStep) {
-      for (let i = 1; i < steps; i++) {
-        const startQuery = i === 1 ? 'and (' : '\nor ';
-        endStepQuery += `${startQuery}(e${i} = {endStep:String} and e${i + 1} is null) `;
-      }
-      endStepQuery += `\nor (e${steps} = {endStep:String}))`;
-
-      params.endStep = endStep;
-    }
-
-    return {
-      sequenceQuery,
-      startStepQuery,
-      endStepQuery,
-      params,
-    };
-  }
-
-  return rawQuery(
-    `
-    WITH events AS (
-      select distinct
-          session_id,
-          coalesce(nullIf(event_name, ''), url_path) "event",
-          row_number() OVER (PARTITION BY session_id ORDER BY created_at) AS event_number
-      from website_event
-      ${cohortQuery}
-      where website_id = {websiteId:UUID}
+      ${ch ? '' : joinSessionQuery}
+      WHERE website_event.website_id = ${param('websiteId', 'UUID')}
+        AND website_event.created_at BETWEEN ${param('startDate', 'DateTime64')} AND ${param('endDate', 'DateTime64')}
+        AND website_event.event_type = 1
         ${filterQuery}
-        and created_at between {startDate:DateTime64} and {endDate:DateTime64}),
-    ${sequenceQuery}
-    select *
-    from sequences
-    where 1 = 1
-    ${startStepQuery}
-    ${endStepQuery}
-    order by count desc
-    limit 100
-    `,
+    ), ordered AS (
+      SELECT website_event.session_id, website_event.event_id, website_event.created_at,
+        ${page} AS page,
+        ${lag}(${page}, 1) OVER (
+          PARTITION BY website_event.session_id ORDER BY website_event.created_at, website_event.event_id ${frame}
+        ) AS previous_page
+      FROM website_event
+      WHERE website_event.website_id = ${param('websiteId', 'UUID')}
+        AND website_event.created_at BETWEEN ${param('startDate', 'DateTime64')} AND ${param('endDate', 'DateTime64')}
+        AND website_event.event_type = 1
+        AND website_event.session_id IN (SELECT session_id FROM matching_sessions)
+    ), numbered AS (
+      SELECT session_id, page,
+        row_number() OVER (PARTITION BY session_id ORDER BY created_at, event_id) AS position
+      FROM ordered WHERE previous_page IS NULL OR page <> previous_page
+    ), transitions AS (
+      SELECT session_id, page, position,
+        ${lead}(page, 1) OVER (PARTITION BY session_id ORDER BY position ${frame}) AS next_page,
+        max(CASE WHEN position = 1 ${startStep ? `AND page = ${param('startStep')}` : ''} THEN 1 ELSE 0 END)
+          OVER (PARTITION BY session_id) AS matches_entry,
+        max(CASE WHEN ${endStep ? `page = ${param('endStep')}` : '1 = 1'} THEN 1 ELSE 0 END)
+          OVER (PARTITION BY session_id) AS matches_page
+      FROM numbered
+    )
+    SELECT position AS step, page AS source, next_page AS target, count(*) AS count
+    FROM transitions
+    WHERE position <= ${param('steps', 'UInt8')} AND matches_entry = 1 AND matches_page = 1
+    GROUP BY position, page, next_page
+    ORDER BY position, count DESC, page, next_page`,
     {
-      ...params,
       ...queryParams,
+      websiteId,
+      startDate,
+      endDate,
+      steps,
+      ...(startStep ? { startStep } : {}),
+      ...(endStep ? { endStep } : {}),
     },
-  ).then(parseResult);
-}
-
-function combineSequentialDuplicates(array: any) {
-  if (array.length === 0) return array;
-
-  const result = [array[0]];
-
-  for (let i = 1; i < array.length; i++) {
-    if (array[i] !== array[i - 1]) {
-      result.push(array[i]);
-    }
-  }
-
-  return result;
-}
-
-function parseResult(data: any) {
-  return data.map(({ e1, e2, e3, e4, e5, e6, e7, count }) => ({
-    items: combineSequentialDuplicates([e1, e2, e3, e4, e5, e6, e7]),
-    count: +Number(count),
+  );
+  return rows.map(({ step, source, target, count }) => ({
+    step: Number(step),
+    source,
+    target: target ?? null,
+    count: Number(count),
   }));
 }

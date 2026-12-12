@@ -14,6 +14,7 @@ RUN pnpm install --frozen-lockfile
 # Rebuild the source code only when needed
 FROM node:${NODE_IMAGE_VERSION} AS builder
 ARG BUILD_VERSION="local"
+ARG BUILD_NODE_OPTIONS="--max-old-space-size=4096"
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . ./
@@ -22,7 +23,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV DATABASE_URL="postgresql://user:pass@localhost:5432/dummy"
 
 RUN printf '%s\n' "$BUILD_VERSION" > .build-version \
-    && npm run build-docker
+    && NODE_OPTIONS="$BUILD_NODE_OPTIONS" npm run build-docker
 
 # Production image, copy all the files and run next
 FROM node:${NODE_IMAGE_VERSION} AS runner

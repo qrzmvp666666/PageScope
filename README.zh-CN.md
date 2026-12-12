@@ -119,13 +119,26 @@ docker compose exec -T postgres pg_dump -U talivia -d talivia_oss > talivia-back
 - Supabase TLS 证书链需要附带根证书：运行时 URL 添加
   `sslmode=verify-full&sslrootcert=certs/supabase-ca.crt`；迁移 URL 添加
   `sslmode=require&sslcert=certs/supabase-ca.crt&sslaccept=strict`。
-  仓库包含 Supabase 官方公开 CA 证书，`edgeone.json` 将它打包进云函数。
+  仓库包含 Supabase 官方公开 CA 证书，`edgeone.json` 与 Next.js 的
+  `outputFileTracingIncludes` 确保将它打包进云函数。
 - 建议设置 `NODE_OPTIONS=--max-old-space-size=4096`，供构建时类型检查使用。
 - 构建会检查数据库并执行 `prisma migrate deploy`，不要把预览部署指向生产数据库。
 - PageScope 的表默认启用 RLS 且不开放 Data API 策略；服务端使用数据库所有者连接，
   不依赖 Supabase Auth。不要向浏览器公开数据库连接串或服务端凭据。
 - 新库迁移默认创建 `admin` 账号；在公开上线前必须修改初始密码。
 - `edgeone.json` 声明根路径到登录页的重定向；部署后验证 `/api/heartbeat` 和 `/login`。
+
+### CLI 部署与后续 CI/CD
+
+通过 Makers CLI 创建的项目属于“直接上传”类型，不会自动订阅 GitHub 推送。
+若保留此项目，可在 GitHub Actions 的 Linux runner 中完成依赖安装、数据库迁移及
+`edgeone makers deploy --platform skill-codex --json --skip-ai-gateway-sync`。
+CI 凭据应保存在 GitHub Secrets，不应提交到仓库。若希望使用控制台内置 Git 自动部署，
+请在 Makers 中另外从 GitHub 导入本仓库；不要误以为直接上传项目已连接 Git。
+
+本机 macOS 若遇到 Prisma 原生迁移引擎的证书信任错误，应在可信 Linux 环境运行迁移；
+确认迁移已完成后，本次本地构建可用 `SKIP_DB_MIGRATION=1 pnpm build` 跳过重复迁移。
+不要关闭 TLS 校验，也不要在后续正式 CI 中永久跳过数据库迁移。
 
 ## 安全与贡献
 

@@ -99,6 +99,9 @@ export default withNextIntl({
     root: workspaceRoot,
   },
   outputFileTracingRoot: workspaceRoot,
+  outputFileTracingIncludes: {
+    '/*': ['./certs/**'],
+  },
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   output: 'standalone',
   devIndicators: false,

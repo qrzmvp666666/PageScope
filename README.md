@@ -124,7 +124,8 @@ migration that has already been applied to a persistent database.
 - URL-encode database passwords. Never prefix secrets with `NEXT_PUBLIC_` or commit them.
 - For runtime TLS, append `sslmode=verify-full&sslrootcert=certs/supabase-ca.crt` to the URL.
   For migration TLS, append `sslmode=require&sslcert=certs/supabase-ca.crt&sslaccept=strict`.
-  The public Supabase CA is included in `certs/` and packaged by `edgeone.json`.
+  The public Supabase CA is included in `certs/` and packaged through `edgeone.json`
+  and Next.js `outputFileTracingIncludes`.
 - Set `NODE_OPTIONS=--max-old-space-size=4096` for build-time type checking.
 - The build checks the database and runs `prisma migrate deploy`. Do not point preview
   deployments at the production database.
@@ -133,6 +134,20 @@ migration that has already been applied to a persistent database.
 - Change the bootstrap admin password before making a new installation public.
 - After deploying, verify `/api/heartbeat`, `/login`, and the root redirect configured in
   `edgeone.json`.
+
+
+### CLI deployment and subsequent CI/CD
+
+A project created with Makers CLI is a direct-upload project, not a Git-connected project.
+To keep that project, use a Linux GitHub Actions runner to install dependencies, migrate the
+schema and run `edgeone makers deploy --platform skill-codex --json --skip-ai-gateway-sync`.
+Keep CI credentials in GitHub Secrets. For console-managed Git deployment, import this
+repository as a separate Git-connected Makers project instead.
+
+If the native Prisma migration engine cannot trust the CA on macOS, run migrations in a
+trusted Linux environment. After confirming migrations are up to date, use
+`SKIP_DB_MIGRATION=1 pnpm build` for that local build only. Keep TLS verification enabled
+and do not permanently skip migrations in production CI.
 
 ## Security and contributions
 

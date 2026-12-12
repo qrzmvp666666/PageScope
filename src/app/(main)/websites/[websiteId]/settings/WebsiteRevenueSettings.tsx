@@ -357,6 +357,7 @@ export function WebsiteRevenueConnect({
   const [selectedProvider, setSelectedProvider] = useState<
     'stripe' | 'yolfi' | 'dodo' | 'lemonsqueezy' | 'polar' | 'manual'
   >('stripe');
+  const [stripeError, setStripeError] = useState('');
   const [stripeApiKey, setStripeApiKey] = useState('');
   const [yolfiApiKey, setYolfiApiKey] = useState('');
   const [dodoApiKey, setDodoApiKey] = useState('');
@@ -409,6 +410,7 @@ export function WebsiteRevenueConnect({
   const polarConnected = isProviderConnected(polarConnection);
 
   const handleConnectStripe = async () => {
+    setStripeError('');
     setIsConnectingStripe(true);
 
     try {
@@ -420,7 +422,24 @@ export function WebsiteRevenueConnect({
       setStripeBackfillResult(result.backfill || null);
       setStripeApiKey('');
       await providerQuery.refetch();
-      toast(t(messages.saved));
+      if (result.importFailed) {
+        setStripeError(
+          'Stripe key saved. Import or sync failed. Check read permissions and retry with Update Stripe key.',
+        );
+      } else toast(t(messages.saved));
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? error.code : null;
+      setStripeError(
+        code === 'stripe-key-invalid'
+          ? 'Stripe rejected this key. Create a new restricted key.'
+          : code === 'stripe-webhook-denied'
+            ? 'Stripe denied webhook access. Check Webhooks write permission.'
+            : code === 'unauthorized'
+              ? 'Sign in with permission to edit this website.'
+              : code === 'bad-request'
+                ? 'Use a restricted Stripe key starting with rk_live_ or rk_test_.'
+                : 'Could not confirm the Stripe connection. Refresh to check its status before retrying.',
+      );
     } finally {
       setIsConnectingStripe(false);
     }
@@ -503,7 +522,10 @@ export function WebsiteRevenueConnect({
       await del(`/websites/${websiteId}/payment-provider-connections`, {
         providerName: provider,
       });
-      if (provider === 'stripe') setStripeBackfillResult(null);
+      if (provider === 'stripe') {
+        setStripeError('');
+        setStripeBackfillResult(null);
+      }
       if (provider === 'dodo') setDodoBackfillResult(null);
       if (provider === 'polar') setPolarBackfillResult(null);
       await providerQuery.refetch();
@@ -652,8 +674,8 @@ export function WebsiteRevenueConnect({
           <Column gap="1">
             <Label>Connect Stripe</Label>
             <Text color="muted">
-              A restricted key is enough. PageScope configures the webhook and imports recent payments
-              for you.
+              A restricted key is enough. PageScope configures the webhook and imports recent
+              payments for you.
             </Text>
           </Column>
           <div className="payment-setup-steps">
@@ -677,7 +699,12 @@ export function WebsiteRevenueConnect({
             >
               <TextField
                 value={stripeApiKey}
-                onChange={setStripeApiKey}
+                type="password"
+                isDisabled={isConnectingStripe}
+                onChange={value => {
+                  setStripeError('');
+                  setStripeApiKey(value);
+                }}
                 placeholder={
                   stripeConnected
                     ? 'Paste a new restricted key to update Stripe'
@@ -690,8 +717,13 @@ export function WebsiteRevenueConnect({
                 onPress={handleConnectStripe}
                 isDisabled={isConnectingStripe || !stripeApiKey.trim()}
               >
-                {stripeConnected ? 'Update Stripe key' : 'Connect Stripe'}
+                {isConnectingStripe
+                  ? 'Connecting Stripe...'
+                  : stripeConnected
+                    ? 'Update Stripe key'
+                    : 'Connect Stripe'}
               </Button>
+              {stripeError && <div role="alert">{stripeError}</div>}
               {stripeConnected ? (
                 <PaymentConnectionStatus
                   provider="stripe"

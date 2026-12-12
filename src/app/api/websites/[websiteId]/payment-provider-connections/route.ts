@@ -92,10 +92,7 @@ function getDodoWebhookUrl(request: Request, websiteId: string) {
 }
 
 function getLemonSqueezyWebhookUrl(request: Request, websiteId: string) {
-  return new URL(
-    `/api/payments/lemonsqueezy/${websiteId}/webhook`,
-    getBaseUrl(request),
-  ).toString();
+  return new URL(`/api/payments/lemonsqueezy/${websiteId}/webhook`, getBaseUrl(request)).toString();
 }
 
 function getPolarWebhookUrl(request: Request, websiteId: string) {
@@ -199,35 +196,95 @@ export async function POST(
       });
     }
 
-    const existing = await prisma.client.paymentProviderConnection.findFirst({
-      where: {
-        websiteId,
-        providerName: 'stripe',
-        disconnectedAt: null,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
-    const url = getStripeWebhookUrl(request, websiteId);
+    let saved = false;
+    try {
+      const existing = await prisma.client.paymentProviderConnection.findFirst({
+        where: {
+          websiteId,
+          providerName: 'stripe',
+          disconnectedAt: null,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+      const url = getStripeWebhookUrl(request, websiteId);
 
-    if (existing?.providerWebhookEndpointId && existing.webhookSecretRef) {
-      const remote = await updateStripeWebhookEndpoint({
+      if (existing?.providerWebhookEndpointId && existing.webhookSecretRef) {
+        const remote = await updateStripeWebhookEndpoint({
+          apiKey,
+          endpointId: existing.providerWebhookEndpointId,
+          url,
+        });
+        const connection = await prisma.client.paymentProviderConnection.update({
+          where: {
+            id: existing.id,
+          },
+          data: {
+            providerWebhookEndpointId: remote.id,
+            credentialsRef: encryptProviderSecret(apiKey),
+            connectionStatus: 'active',
+            webhookStatus: 'configured',
+          },
+        });
+        saved = true;
+        const backfill = await backfillStripeCheckoutSessions({
+          apiKey,
+          websiteId,
+          connectionId: connection.id,
+        });
+        const updatedConnection = await prisma.client.paymentProviderConnection.update({
+          where: {
+            id: connection.id,
+          },
+          data: {
+            lastSyncAt: new Date(),
+          },
+        });
+
+        return json({ ...serializeConnection(updatedConnection), backfill });
+      }
+
+      const webhook = await createStripeWebhookEndpoint({
         apiKey,
-        endpointId: existing.providerWebhookEndpointId,
         url,
       });
-      const connection = await prisma.client.paymentProviderConnection.update({
-        where: {
-          id: existing.id,
-        },
-        data: {
-          providerWebhookEndpointId: remote.id,
-          credentialsRef: encryptProviderSecret(apiKey),
-          connectionStatus: 'active',
-          webhookStatus: 'configured',
-        },
-      });
+
+      const connection = await (async () => {
+        try {
+          const data = {
+            providerAccountId: null,
+            providerWebhookEndpointId: webhook.id,
+            credentialsRef: encryptProviderSecret(apiKey),
+            connectionStatus: 'active',
+            webhookSecretRef: encryptProviderSecret(webhook.secret),
+            webhookStatus: 'configured',
+          };
+
+          return existing
+            ? await prisma.client.paymentProviderConnection.update({
+                where: {
+                  id: existing.id,
+                },
+                data,
+              })
+            : await prisma.client.paymentProviderConnection.create({
+                data: {
+                  websiteId,
+                  providerName: 'stripe',
+                  ...data,
+                },
+              });
+        } catch (error) {
+          try {
+            await deleteStripeWebhookEndpoint({ apiKey, endpointId: webhook.id });
+          } catch (cleanupError) {
+            console.error('Failed to remove orphaned Stripe webhook endpoint.', cleanupError);
+          }
+          throw error;
+        }
+      })();
+      saved = true;
       const backfill = await backfillStripeCheckoutSessions({
         apiKey,
         websiteId,
@@ -243,62 +300,16 @@ export async function POST(
       });
 
       return json({ ...serializeConnection(updatedConnection), backfill });
-    }
-
-    const webhook = await createStripeWebhookEndpoint({
-      apiKey,
-      url,
-    });
-
-    const connection = await (async () => {
-      try {
-        const data = {
-          providerAccountId: null,
-          providerWebhookEndpointId: webhook.id,
-          credentialsRef: encryptProviderSecret(apiKey),
-          connectionStatus: 'active',
-          webhookSecretRef: encryptProviderSecret(webhook.secret),
-          webhookStatus: 'configured',
-        };
-
-        return existing
-          ? await prisma.client.paymentProviderConnection.update({
-              where: {
-                id: existing.id,
-              },
-              data,
-            })
-          : await prisma.client.paymentProviderConnection.create({
-              data: {
-                websiteId,
-                providerName: 'stripe',
-                ...data,
-              },
-            });
-      } catch (error) {
-        try {
-          await deleteStripeWebhookEndpoint({ apiKey, endpointId: webhook.id });
-        } catch (cleanupError) {
-          console.error('Failed to remove orphaned Stripe webhook endpoint.', cleanupError);
-        }
-        throw error;
+    } catch (error) {
+      if (saved) return json({ importFailed: true });
+      const status = error instanceof Error && 'statusCode' in error ? error.statusCode : null;
+      if (status === 401 || status === 403) {
+        return badRequest({
+          code: status === 401 ? 'stripe-key-invalid' : 'stripe-webhook-denied',
+        });
       }
-    })();
-    const backfill = await backfillStripeCheckoutSessions({
-      apiKey,
-      websiteId,
-      connectionId: connection.id,
-    });
-    const updatedConnection = await prisma.client.paymentProviderConnection.update({
-      where: {
-        id: connection.id,
-      },
-      data: {
-        lastSyncAt: new Date(),
-      },
-    });
-
-    return json({ ...serializeConnection(updatedConnection), backfill });
+      throw error;
+    }
   }
 
   if (body.providerName === 'yolfi' && body.apiKey) {

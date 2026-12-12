@@ -1157,3 +1157,13 @@ test('DELETE disconnects a provider, clears its secrets, and queues webhook clea
     data: { id: 'connection-1', providerName: 'stripe', disconnected: true },
   });
 });
+
+test('Stripe distinguishes webhook denial from a failed import after saving', async () => {
+  const connect = () => POST(new Request('https://analytics.example.com/api/connect', { method: 'POST' }), {
+    params: Promise.resolve({ websiteId: 'site-1' }),
+  });
+  vi.mocked(createStripeWebhookEndpoint).mockRejectedValueOnce(Object.assign(new Error('private'), { statusCode: 403 }));
+  expect((await (await connect()).json()).error.code).toBe('stripe-webhook-denied');
+  vi.mocked(backfillStripeCheckoutSessions).mockRejectedValueOnce(new Error('private'));
+  expect(await (await connect()).json()).toEqual({ importFailed: true });
+});

@@ -255,3 +255,13 @@ test('keeps the currency cooldown timestamp on one line', () => {
 
   expect(screen.getByTestId('currency-cooldown')).toHaveStyle({ whiteSpace: 'nowrap' });
 });
+
+test('Stripe masks keys and shows safe connection errors', async () => {
+  const { user } = render(<WebsiteRevenueSettings websiteId="website-id" />);
+  const input = screen.getByPlaceholderText('Paste a new restricted key to update Stripe');
+  expect(input).toHaveAttribute('type', 'password');
+  await user.type(input, 'rk_test_example');
+  apiState.post.mockRejectedValueOnce(Object.assign(new Error('private'), { code: 'stripe-webhook-denied' }));
+  await user.click(screen.getByRole('button', { name: 'Update Stripe key' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Webhooks write permission');
+});

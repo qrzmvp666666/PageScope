@@ -95,6 +95,10 @@ export default withNextIntl({
     ossVersion: packageJson.version,
   },
   reactStrictMode: false,
+  ...(isProd && {
+    typescript: { tsconfigPath: 'tsconfig.build.json' },
+    experimental: { cpus: 1, webpackBuildWorker: true, webpackMemoryOptimizations: true },
+  }),
   turbopack: {
     root: workspaceRoot,
   },

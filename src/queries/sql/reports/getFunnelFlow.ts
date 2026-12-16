@@ -1,6 +1,7 @@
 import clickhouse from '@/lib/clickhouse';
 import { FUNNEL_STEPS_MAX } from '@/lib/constants';
 import { CLICKHOUSE, PRISMA, runQuery } from '@/lib/db';
+import { funnelStages } from '@/lib/funnel-stages';
 import prisma from '@/lib/prisma';
 import type { QueryFilters } from '@/lib/types';
 import type { FunnelParameters } from './getFunnel';
@@ -78,9 +79,59 @@ async function query(
       : ch
         ? `if(created_at > previous_at + toIntervalSecond(${Number(window) * 60}), 1, 0)`
         : `CASE WHEN created_at > previous_at + INTERVAL '${Number(window) * 60} seconds' THEN 1 ELSE 0 END`;
+  const stages = funnelStages(steps);
+  const grouped = steps.some(step => step.parallel);
+  const position = grouped
+    ? `CASE node ${stages.map((stage, i) => `WHEN '${i}' THEN ${stage + 1}`).join(' ')} ELSE 0 END`
+    : 'CAST(node AS INTEGER) + 1';
+  // Check the next event against the last attributed node, not the last raw
+  // event. An early/out-of-order event neither creates a bypass nor blocks a
+  // later valid continuation. Only generated indices are used in the SQL.
+  const valid = (node: string, parentNode: string) =>
+    steps
+      .slice(1)
+      .map((step, i) => {
+        const parents = steps.flatMap((parent, j) =>
+          stages[j] < stages[i + 1] &&
+          (step.from ? step.from.includes(parent.value) : stages[j] === stages[i + 1] - 1)
+            ? [`'${j}'`]
+            : [],
+        );
+        return parents.length
+          ? `(${node} = '${i + 1}' AND ${parentNode} IN (${parents.join(',')}))`
+          : 'FALSE';
+      })
+      .join(' OR ') || 'FALSE';
+  const attribution = ch
+    ? `session_events AS (
+    SELECT session_id, arrayMap(e -> e.3, arraySort(groupArray((created_at, event_id, assumeNotNull(node))))) AS nodes
+    FROM bounded WHERE breaks = 0 GROUP BY session_id
+  ), paths AS (
+    SELECT session_id, arrayFold((path, next_node) -> if(
+      ${valid('next_node', 'path[-1]')}, arrayPushBack(path, next_node), path
+    ), arrayPopFront(nodes), ['0']) AS path FROM session_events
+  ), attributed AS (
+    SELECT session_id, ordinal, toNullable(path[ordinal]) AS node
+    FROM paths ARRAY JOIN arrayEnumerate(path) AS ordinal
+  )`
+    : `session_events AS (
+    SELECT session_id, array_agg(node ORDER BY created_at, event_id) AS nodes
+    FROM bounded WHERE breaks = 0 GROUP BY session_id
+  ), attributed AS (
+    SELECT session_id, nodes, 1::bigint AS ordinal, '0'::text AS node FROM session_events
+    UNION ALL
+    SELECT a.session_id, a.nodes, a.ordinal + candidate.ordinality, candidate.node
+    FROM attributed a
+    CROSS JOIN LATERAL (
+      SELECT node, ordinality
+      FROM unnest(a.nodes[(a.ordinal + 1)::int:]) WITH ORDINALITY AS candidate(node, ordinality)
+      WHERE ${valid('candidate.node', 'a.node')}
+      ORDER BY ordinality LIMIT 1
+    ) candidate
+  )`;
   // Filters select entrance sessions; they must not erase later events on other pages.
   const rows = await db.rawQuery(
-    `WITH entry_sessions AS (
+    `WITH ${ch ? '' : 'RECURSIVE '}entry_sessions AS (
     SELECT DISTINCT website_event.session_id
     FROM website_event ${cohortQuery} ${ch ? '' : joinSessionQuery}
     WHERE website_event.website_id = ${p('websiteId', 'UUID')}
@@ -106,18 +157,10 @@ async function query(
     FROM after_entry
   ), bounded AS (
     SELECT *, sum(CASE WHEN previous_node IS NULL THEN 0 ELSE ${gap} END) OVER (PARTITION BY session_id ORDER BY created_at, event_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS breaks FROM previous
-  ), progress AS (
-    SELECT *, coalesce(max(CAST(node AS INTEGER) + 1) OVER (
-      PARTITION BY session_id ORDER BY created_at, event_id
-      ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
-    ), 0) AS previous_max
-    FROM bounded WHERE breaks = 0
-  ), forward_steps AS (
-    SELECT * FROM progress WHERE CAST(node AS INTEGER) + 1 > previous_max
-  ), transitions AS (
-    SELECT CAST(node AS INTEGER) + 1 AS position, node AS source,
-      ${lead}(node, 1) OVER (${order}) AS target
-    FROM forward_steps
+  ), ${attribution}, transitions AS (
+    SELECT ${position} AS position, node AS source,
+      ${lead}(node, 1) OVER (PARTITION BY session_id ORDER BY ordinal ${frame}) AS target
+    FROM attributed
   )
   SELECT position AS step, source, target, count(*) AS count FROM transitions
   WHERE position <= ${FUNNEL_FLOW_DEPTH}

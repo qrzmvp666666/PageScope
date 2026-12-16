@@ -137,3 +137,13 @@ test('keeps unreached configured stages visible and counts cross-column branches
   expect(screen.getByRole('button', { name: 'pay, step 4, 2 sessions' })).toBeInTheDocument();
   expect(screen.getByText('/landing → pay: 2 sessions · 66.7% of source')).toBeInTheDocument();
 });
+test('configured alternatives share a column and keep their own counts', () => {
+  state.data[5].step = 3;
+  const steps = props.parameters.steps.map((step, i) =>
+    i === 3 ? { ...step, parallel: true } : step,
+  );
+  render(<Funnel {...props} parameters={{ steps }} />);
+  expect(screen.getByRole('button', { name: 'community, step 3, 2 sessions' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'pay, step 3, 1 sessions' })).toBeInTheDocument();
+  expect(screen.queryByText('Step 4')).not.toBeInTheDocument();
+});

@@ -10,6 +10,8 @@ export interface FunnelStepFilter {
 }
 
 export interface FunnelStep {
+  parallel?: boolean;
+  from?: string[];
   type: string;
   value: string;
   filters?: Array<FunnelStepFilter>;

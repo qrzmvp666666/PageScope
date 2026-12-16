@@ -28,6 +28,7 @@ export function buildJourney(
   limit = 6,
   sankey = false,
   fixedSteps = false,
+  stages?: number[],
 ) {
   const nodeWidth = sankey ? 8 : 154;
   const columnWidth = sankey ? 210 : 310;
@@ -40,8 +41,9 @@ export function buildJourney(
     }
   }
   if (fixedSteps) {
-    // Keep even unreached configured events in their own column.
-    totals.forEach((values, index) => {
+    // Include all alternatives even before the first conversion.
+    (stages ?? totals.map((_, i) => i)).forEach((stage, index) => {
+      const values = totals[stage];
       if (!values.has(String(index))) values.set(String(index), 0);
     });
   }
@@ -64,7 +66,15 @@ export function buildJourney(
       grouped.set(name, (grouped.get(name) || 0) + count);
     }
     return [...grouped.entries()]
-      .sort((a, b) => (a[0] === EXIT ? 1 : b[0] === EXIT ? -1 : b[1] - a[1]))
+      .sort((a, b) =>
+        fixedSteps
+          ? Number(a[0]) - Number(b[0])
+          : a[0] === EXIT
+            ? 1
+            : b[0] === EXIT
+              ? -1
+              : b[1] - a[1],
+      )
       .map(
         ([page, count]) =>
           ({
@@ -112,7 +122,7 @@ export function buildJourney(
   for (const row of rows) {
     if (row.step < 1 || row.step >= steps || row.count <= 0) continue;
     const source = lookup.get(key(row.step - 1, mapped(row.step - 1, row.source)));
-    const targetStep = fixedSteps ? Number(row.target) : row.step;
+    const targetStep = fixedSteps ? (stages?.[Number(row.target)] ?? Number(row.target)) : row.step;
     if (row.target === null && fixedSteps) continue;
     if (targetStep < row.step || targetStep >= steps || !Number.isInteger(targetStep)) continue;
     const target = lookup.get(key(targetStep, mapped(targetStep, row.target ?? EXIT)));

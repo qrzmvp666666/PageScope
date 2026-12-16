@@ -6,6 +6,7 @@ import { useMessages, useNavigation } from '@/components/hooks';
 import { useResultQuery } from '@/components/hooks/queries/useResultQuery';
 import { ReportEditButton } from '@/components/input/ReportEditButton';
 import { FUNNEL_STEPS_MAX } from '@/lib/constants';
+import { funnelStages } from '@/lib/funnel-stages';
 import type { FunnelStep } from '@/queries/sql/reports/getFunnel';
 import type { JourneyTransition } from '@/queries/sql/reports/getJourney';
 import { JourneyGraph } from '../journeys/Journey';
@@ -28,7 +29,8 @@ export function Funnel({ id, name, type, parameters, websiteId }: FunnelProps) {
       `${step.value}${step.filters?.length ? ` · ${step.filters.map(f => `${f.property} ${f.operator} ${f.value}`).join(', ')}` : ''}`,
     ]),
   );
-  const depth = Math.min(FUNNEL_STEPS_MAX, steps.length);
+  const stages = funnelStages(steps);
+  const depth = Math.min(FUNNEL_STEPS_MAX, (stages.at(-1) ?? -1) + 1);
   return (
     <Column gap className={styles.funnel}>
       <Row justifyContent="space-between" alignItems="center" gap className={styles.header}>
@@ -67,6 +69,7 @@ export function Funnel({ id, name, type, parameters, websiteId }: FunnelProps) {
           steps={depth}
           pageLimit={16}
           eventLabels={eventLabels}
+          stages={stages}
           fixedSteps
         />
       </LoadingPanel>

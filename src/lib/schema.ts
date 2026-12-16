@@ -181,6 +181,8 @@ export const funnelReportSchema = z.object({
       .array(
         z.object({
           type: z.enum(['path', 'event']),
+          parallel: z.boolean().optional(),
+          from: z.array(z.string().min(1)).max(FUNNEL_STEPS_MAX).optional(),
           value: z.string(),
           filters: z
             .array(

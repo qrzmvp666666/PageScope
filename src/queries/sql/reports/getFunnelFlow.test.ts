@@ -58,12 +58,10 @@ for (const backend of ['prisma', 'clickhouse']) {
     const [sql, params] = vi.mocked(db.rawQuery).mock.calls[0];
     expect(sql).toContain('PARTITION BY session_id ORDER BY created_at, event_id');
     expect(sql).toContain('ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW');
-    expect(sql).toContain('CAST(node AS INTEGER) + 1 > previous_max');
-    expect(sql).toContain('ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING');
     expect(sql).toContain('CAST(node AS INTEGER) + 1 AS position');
     expect(sql).toContain('entrances > 0');
+    expect(sql).toContain(backend === 'prisma' ? 'CROSS JOIN LATERAL' : 'arrayFold');
     expect(sql).toContain('position <= 30');
-    expect(sql).not.toMatch(/LIMIT\s+\d+/i);
     expect(params).toMatchObject({ websiteId, flow_step_2: 'community', flow_step_3: 'pay' });
   });
   test(`${backend}: preserves event property filters, wildcard matching and fractional windows`, async () => {
@@ -103,7 +101,7 @@ for (const backend of ['prisma', 'clickhouse']) {
 // Opt-in integration check: temporary tables shadow production tables in this connection only.
 // No application rows are read or written. ROLLBACK removes the entire fixture.
 test.skipIf(process.env.FUNNEL_FLOW_POSTGRES_TEST !== '1')(
-  'Postgres: real branches, merges, pre-entry events, gaps, repeats and isolated sessions',
+  'Postgres: real branches, merges, premature events, gaps, repeats and isolated sessions',
   async () => {
     vi.mocked(prisma.rawQuery).mockImplementation(async (sql: string, params: any) => {
       const rendered = sql.replace(/\{\{([^}:]+)(?:::(\w+))?\}\}/g, (_, key, cast) => {
@@ -115,6 +113,7 @@ test.skipIf(process.env.FUNNEL_FLOW_POSTGRES_TEST !== '1')(
       CREATE TEMP TABLE event_data (website_id uuid, website_event_id text, created_at timestamp, data_key text, data_type int, string_value text);
       INSERT INTO website_event SELECT '${websiteId}', s, id, '2026-12-10'::timestamp + t * interval '1 minute', typ, path, event FROM (VALUES
       ('a','a0',0,2,NULL,'success'), ('a','a1',1,1,'/landing',NULL),
+      ('a','a11',1.1,2,NULL,'success'), ('a','a12',1.2,2,NULL,'pay'),
       ('a','a2',2,2,NULL,'paywall'), ('a','a3',3,2,NULL,'paywall'),
       ('a','a4',4,2,NULL,'unselected'), ('a','a5',5,2,NULL,'pay'),
       ('a','a51',5.1,2,NULL,'paywall'), ('a','a52',5.2,2,NULL,'community'),
@@ -156,17 +155,45 @@ test.skipIf(process.env.FUNNEL_FLOW_POSTGRES_TEST !== '1')(
     const rows = await getFunnelFlow(websiteId, parameters, {});
     expect(rows).toContainEqual({ step: 1, source: '0', target: '1', count: 4 });
     expect(rows).toContainEqual({ step: 1, source: '0', target: null, count: 1 });
-    expect(rows).toContainEqual({ step: 2, source: '1', target: '2', count: 2 });
-    expect(rows).toContainEqual({ step: 2, source: '1', target: '3', count: 1 });
-    expect(rows).toContainEqual({ step: 3, source: '2', target: '3', count: 1 });
+    expect(rows).toContainEqual({ step: 2, source: '1', target: '2', count: 3 });
+    expect(rows).toContainEqual({ step: 2, source: '1', target: null, count: 1 });
+    expect(rows).toContainEqual({ step: 3, source: '2', target: '3', count: 2 });
     expect(rows).not.toContainEqual(expect.objectContaining({ step: 1, source: '4' }));
-    expect(rows).toContainEqual({ step: 2, source: '1', target: '4', count: 1 });
+    expect(rows.every(r => r.target === null || Number(r.target) === r.step)).toBe(true);
     expect(rows).toContainEqual({ step: 4, source: '3', target: '4', count: 2 });
-    expect(rows).toContainEqual({ step: 5, source: '4', target: null, count: 3 });
+    expect(rows).toContainEqual({ step: 5, source: '4', target: null, count: 2 });
     expect(rows.every(row => row.step === Number(row.source) + 1)).toBe(true);
     expect(rows.every(row => row.target === null || Number(row.target) > Number(row.source))).toBe(
       true,
     );
+    const strict = await getFunnelFlow(
+      websiteId,
+      {
+        ...parameters,
+        steps: parameters.steps.map((step, i) => (i === 3 ? { ...step, parallel: true } : step)),
+      },
+      {},
+    );
+    expect(strict).toContainEqual({ step: 2, source: '1', target: '3', count: 1 });
+    expect(strict).toContainEqual({ step: 2, source: '1', target: '2', count: 2 });
+    expect(strict).toContainEqual({ step: 2, source: '1', target: null, count: 1 });
+    expect(strict).toContainEqual({ step: 3, source: '3', target: '4', count: 1 });
+    expect(strict).toContainEqual({ step: 4, source: '4', target: null, count: 2 });
+    expect(strict.some(row => row.source === '1' && row.target === '4')).toBe(false);
+    const entranceOnly = await getFunnelFlow(
+      websiteId,
+      {
+        ...parameters,
+        steps: [
+          parameters.steps[0],
+          { type: 'event', value: 'missing' },
+          parameters.steps[3],
+          parameters.steps[4],
+        ],
+      },
+      {},
+    );
+    expect(entranceOnly).toEqual([{ step: 1, source: '0', target: null, count: 5 }]);
     const bounded = await getFunnelFlow(websiteId, { ...parameters, window: 1 }, {});
     expect(bounded).toContainEqual({ step: 1, source: '0', target: null, count: 2 });
     expect(bounded).toContainEqual({ step: 3, source: '2', target: '3', count: 1 });

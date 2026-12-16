@@ -53,12 +53,14 @@ export function JourneyGraph({
   pageLimit = 6,
   eventLabels,
   fixedSteps = false,
+  stages,
 }: {
   data: JourneyTransition[];
   steps: number;
   pageLimit?: number;
   eventLabels?: Record<string, string>;
   fixedSteps?: boolean;
+  stages?: number[];
 }) {
   const events = !!eventLabels;
   const label = (node: PathNode) =>
@@ -70,8 +72,8 @@ export function JourneyGraph({
           : (eventLabels[node.page] ?? node.page)
       : pageLabel(node);
   const graph = useMemo(
-    () => buildJourney(data || [], steps, pageLimit, events, fixedSteps),
-    [data, steps, pageLimit, events, fixedSteps],
+    () => buildJourney(data || [], steps, pageLimit, events, fixedSteps, stages),
+    [data, steps, pageLimit, events, fixedSteps, stages],
   );
   const [selection, setSelection] = useState<{ data: JourneyTransition[]; id: string } | null>(
     null,
